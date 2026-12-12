@@ -1,11 +1,13 @@
 // Track A owns this file. Where String looks, and what each source found, for Sources and Earnings.
 import type { Config } from "@netlify/functions";
+import { lastRuns, sourcesToSearch } from "../lib/finder.mts";
 import type { CateringRequest, SourceKind, SourcesResponse, SourceStats } from "../lib/model.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { listItems } from "../lib/store.mts";
-import { isSandbox } from "../lib/string.mts";
+import { SOURCES, isSandbox } from "../lib/string.mts";
 
 const WINDOW_DAYS = 30;
+const DAY = 86_400_000;
 const labels: Record<SourceKind, string> = {
   social_story: "Stories",
   social_post: "Social posts",
@@ -15,18 +17,33 @@ const labels: Record<SourceKind, string> = {
   direct: "Direct requests",
 };
 
-// GET /api/sources?business=…   counts over the last 30 days (found this week: last 7).
-// To build (Track A): turning a source on or off, and revenue by week.
+/** Monday (YYYY-MM-DD, New York) of the week containing `iso`. */
+const weekStart = (iso: string) => {
+  const d = new Date(`${new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+
+// GET  /api/sources?business=…   counts over the last 30 days (found this week: last 7).
+// POST /api/sources               starts a search run now ("Search now"); answers 202.
 export default async (req: Request) => {
   await ensureSeed();
+
+  if (req.method === "POST") {
+    const site = process.env.URL ?? new URL(req.url).origin;
+    const res = await fetch(`${site}/.netlify/functions/search-background`, { method: "POST", body: "{}" }).catch((e: Error) => e);
+    if (res instanceof Error || !res.ok) return Response.json({ error: "Couldn't start a search. Try again in a moment." }, { status: 502 });
+    return Response.json({ started: sourcesToSearch() }, { status: 202 });
+  }
+
   const businessId = new URL(req.url).searchParams.get("business");
   if (!businessId) return Response.json({ error: "Say which business: ?business=" }, { status: 400 });
 
   const now = Date.now();
-  const since = (days: number) => now - days * 86_400_000;
-  const [requests, orders, businesses] = await Promise.all([listItems("requests"), listItems("orders"), listItems("businesses")]);
+  const since = (days: number) => now - days * DAY;
+  const [requests, orders, businesses, runs] = await Promise.all([listItems("requests"), listItems("orders"), listItems("businesses"), lastRuns()]);
   const inWindow = requests.filter((r) => Date.parse(r.foundAt) >= since(WINDOW_DAYS));
-  const ours = orders.filter((o) => o.businessId === businessId && Date.parse(o.paidAt ?? o.eventAt) >= since(WINDOW_DAYS));
+  const ours = orders.filter((o) => o.businessId === businessId && o.status !== "refunded" && Date.parse(o.paidAt ?? o.eventAt) >= since(WINDOW_DAYS));
 
   const stats = (rs: CateringRequest[], kind?: SourceKind): SourceStats => {
     const mine = rs.map((r) => r.matches.find((m) => m.businessId === businessId)).filter((m) => m !== undefined);
@@ -40,21 +57,41 @@ export default async (req: Request) => {
     };
   };
 
+  // Every week in the window, oldest first, including empty ones.
+  const weeks = new Map<string, { orders: number; revenueCents: number }>();
+  for (let t = since(WINDOW_DAYS); t <= now; t += 7 * DAY) weeks.set(weekStart(new Date(t).toISOString()), { orders: 0, revenueCents: 0 });
+  weeks.set(weekStart(new Date(now).toISOString()), weeks.get(weekStart(new Date(now).toISOString())) ?? { orders: 0, revenueCents: 0 });
+  for (const o of ours) {
+    const w = weeks.get(weekStart(o.paidAt ?? o.eventAt));
+    if (w) { w.orders++; w.revenueCents += o.totalCents; }
+  }
+
   const names = new Map(businesses.map((b) => [b.id, b.name]));
   const body: SourcesResponse = {
     windowDays: WINDOW_DAYS,
     sources: (Object.keys(labels) as SourceKind[]).map((kind) => {
       const rs = inWindow.filter((r) => r.source === kind);
-      return { kind, label: labels[kind], on: true, foundThisWeek: rs.filter((r) => Date.parse(r.foundAt) >= since(7)).length, ...stats(rs, kind) };
+      return {
+        kind,
+        label: labels[kind],
+        on: SOURCES[kind].on,
+        note: SOURCES[kind].note,
+        ...(runs[kind] && { lastRun: runs[kind] }),
+        foundThisWeek: rs.filter((r) => Date.parse(r.foundAt) >= since(7)).length,
+        ...stats(rs, kind),
+      };
     }),
     total: stats(inWindow),
     recent: [...requests]
       .sort((a, b) => b.foundAt.localeCompare(a.foundAt))
-      .slice(0, 12)
+      .slice(0, 15)
       .map(({ matches, ...request }) => ({ request, matchedBusinesses: matches.map((m) => names.get(m.businessId) ?? m.businessId) })),
+    revenueByWeek: [...weeks].sort(([a], [b]) => a.localeCompare(b)).map(([weekStart, w]) => ({ weekStart, ...w })),
+    // Whop's published domestic card rate, 2.7% + $0.30 per payment (docs.whop.com/fees, 2026-12-12).
+    estimatedFeesCents: ours.reduce((sum, o) => sum + Math.round(o.totalCents * 0.027) + 30, 0),
     sandbox: isSandbox() || requests.some((r) => r.sandbox),
   };
   return Response.json(body);
 };
 
-export const config: Config = { path: "/api/sources", method: "GET" };
+export const config: Config = { path: "/api/sources", method: ["GET", "POST"] };

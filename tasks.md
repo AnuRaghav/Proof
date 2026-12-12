@@ -37,14 +37,16 @@ Prompt "Phase 0" in `BUILD_PLAN.md`. Done on `main` directly (no branch); see `d
 
 ## 1. Finding requests with String (Track A) — Anu
 
-Branch `track-a-finder`, prompt "Track A" in `BUILD_PLAN.md`.
+Prompt "Track A" in `BUILD_PLAN.md`. Built by Zach on `main`; see `docs/handoff/track-a.md`. Not yet run against String with a real key.
 
-- [ ] `string.mts`: search social posts, **stories**, forums (Reddit NYC first) and the web through String (`STRING_API_KEY`). Public content only.
-- [ ] `extract.mts`: drop non-requests; pull out food, headcount, date, place, diets, budget; score 0–1; dedupe by URL. Store post text and link only, no profile data.
-- [ ] `find-requests.mts` (scheduled; stories most often) and `search-background.mts`: save new requests as "found".
-- [ ] `sources.mts` with **Sources** and **Earnings** pages: source cards, recent finds, the found → matched → replied → paid funnel.
-- [ ] Tests in `test/extract.test.mts`.
+- [x] `string.mts`: search social posts, forums (Reddit NYC first) and the web through String (`STRING_API_KEY`). Public content only. **Stories: String can't reach them**, so that source is off.
+- [x] `extract.mts`: drop non-requests; pull out food, headcount, date, place, diets, budget; score 0–1; dedupe by URL. Store post text and link only, no profile data.
+- [x] `find-requests.mts` (scheduled; stories most often) and `search-background.mts`: save new requests as "found".
+- [x] `sources.mts` with **Sources** and **Earnings** pages: source cards, recent finds, the found → matched → replied → paid funnel.
+- [x] Tests in `test/extract.test.mts`.
 - [ ] **Evan:** agree on the request fields matching needs before extraction is finalised.
+
+- [ ] Run a real search with `STRING_API_KEY` set (Sources → Search now) and check what String returns.
 
 ## 2. Matching and approval (Track B) — Evan
 

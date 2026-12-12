@@ -43,6 +43,8 @@ export const api = {
   orders: (businessId: string) => request<OrdersResponse>(`/api/orders?business=${q(businessId)}`),
   /** Per-source counts over the last 30 days, and recent finds (Sources and Earnings). */
   sources: (businessId: string) => request<SourcesResponse>(`/api/sources?business=${q(businessId)}`),
+  /** Start a String search run now, for every source that is on. */
+  searchNow: () => post<{ started: string[] }>("/api/sources", {}),
   /** The public order page's data. Only approved or sent drafts. */
   checkout: (draftId: string) => request<CheckoutView>(`/api/checkout?draft=${q(draftId)}`),
   /** Start paying: a Whop url to open, or (sandboxPay) the order it created. */

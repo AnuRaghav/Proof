@@ -193,6 +193,7 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 - **Phase 0 foundation** (see `docs/handoff/phase-0.md`): Blobs storage with zod schemas, sandbox seed data (two businesses, 41 requests, 3 orders) with `POST /api/seed` to reset it, every planned Netlify function and lib file as a working stub, the API client, a basic version of every page and the public order page (`#/o/<draftId>`), and tests. Approving a draft in the app creates a sandbox order link. Finding requests with String, real matching, Whop payments and alerts are not built yet.
 - **Sandbox data retargeted to Sunshine Bagels** in Ardsley: real address and hours, a placeholder catering menu, Westchester demo requests (an Elmsford office breakfast, a Dobbs Ferry shiva, a school PTA breakfast), and a Hartsdale demo sushi shop as the second business. Same totals as before (41 found, 9 matched, 6 sent, 3 orders, $512). Re-seed with `POST /api/seed` to see it.
 - **Track C, businesses and payments** (see `docs/handoff/track-c.md`): Setup in six steps, an editable catering menu, creating a business, the public order page (adjust the order, pickup or delivery, pay), sandbox pay that creates the order, Whop checkout and verified webhooks (Whop calls untested against a live account), and Orders with a four-week calendar and the bake sheet.
+- **Track A, finding requests with String** (see `docs/handoff/track-a.md`): hourly searches of 10 NYC subreddits and Google (social posts and the web), a free keyword check, then String's schema extractor; requests saved once per URL; Sources with "Search now" and each run's result; Earnings with the funnel, revenue by week and estimated Whop fees. Not yet run with a real String key. String can't reach stories, so that source is off.
 - Installable on a phone.
 - Live at https://proof-forcaster.netlify.app.
 
@@ -208,7 +209,7 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 ## Open questions
 
 - **Volume:** how many real catering requests turn up in public posts in NYC in a week, and how many become orders.
-- **Reaching stories:** how String gets to stories and other short-lived posts, and what each platform does about automated access (account limits, bans).
+- **Reaching stories:** String's API has no route to Instagram, TikTok or Facebook stories, or keyword search of X/Instagram posts (docs checked 2026-12-12). Ask String whether stories are planned.
 - **Replying:** how replies reach the poster on each platform: a public reply, a direct message, or the owner sending it themselves.
 - **Pricing for businesses:** a fee per order won, a subscription, or both.
 - **Whop:** whether it allows food sales and pickup. Its prohibited list doesn't mention food and it supports physical goods, but nothing says catering is allowed (checked 2026-12-12): ask Whop support. Also unconfirmed: the exact checkout-price fields (see `docs/handoff/track-c.md`).

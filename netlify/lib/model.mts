@@ -168,7 +168,20 @@ export type SourceStats = {
 /** GET /api/sources?business= (Sources and Earnings). */
 export type SourcesResponse = {
   windowDays: number;
-  sources: ({ kind: SourceKind; label: string; on: boolean; foundThisWeek: number } & SourceStats)[];
+  sources: ({
+    kind: SourceKind;
+    label: string;
+    on: boolean;
+    foundThisWeek: number;
+    /** Where String looks for this source, or why it doesn't. */
+    note?: string;
+    /** The last search run for this source. */
+    lastRun?: SearchRun;
+  } & SourceStats)[];
+  /** This business's paid orders by week (Monday start, New York), oldest first, over the window. */
+  revenueByWeek?: { weekStart: string; orders: number; revenueCents: number }[];
+  /** Whop's published card fee (2.7% + $0.30) applied to this business's orders; an estimate. */
+  estimatedFeesCents?: number;
   total: SourceStats;
   /** Most recent finds across all businesses, newest first. matchedBusinesses are names. */
   recent: { request: Omit<CateringRequest, "matches">; matchedBusinesses: string[] }[];
@@ -199,3 +212,19 @@ export type CheckoutRequest = {
 
 /** POST /api/checkout response: a Whop link to open, or (sandbox pay) the order it created. */
 export type CheckoutStart = { url?: string; orderId?: Id; totalCents: number; sandbox: boolean };
+
+/** One search run for one source (Blobs store "runs", key = source). */
+export type SearchRun = {
+  source: SourceKind;
+  at: When;
+  /** Posts String returned. */
+  candidates: number;
+  /** Posts already saved, or dropped before extraction (too old, no food words). */
+  skipped: number;
+  /** Posts String's extractor said aren't catering requests. */
+  rejected: number;
+  /** New requests saved. */
+  saved: number;
+  sandbox: boolean;
+  error?: string;
+};
