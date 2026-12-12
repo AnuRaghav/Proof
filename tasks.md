@@ -21,7 +21,7 @@ Rules that apply to every task (from `PRODUCT.md` and `CLAUDE.md`):
 
 ---
 
-## 0. Foundation — Anu (first; everyone waits on this)
+## 0. Foundation — Zach (first; everyone waits on this)
 
 Branch `phase-0-foundation`, prompt "Phase 0" in `BUILD_PLAN.md`.
 
