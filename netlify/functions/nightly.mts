@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
-import { buildSheet, saveSheet, tomorrow } from "../lib/sheet.mts";
+import { tomorrow } from "../lib/dates.mts";
+import { buildSheet, saveSheet } from "../lib/sheet.mts";
 
 export default async () => {
   await saveSheet(await buildSheet(tomorrow()));

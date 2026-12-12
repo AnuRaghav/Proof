@@ -1,7 +1,9 @@
 import { shop } from "./shop.mts";
 import { stringFetch } from "./string.mts";
 
-export async function weather(date: string): Promise<string[]> {
+export type Weather = { highF: number; rainPct: number };
+
+export async function weather(date: string): Promise<Weather> {
   const query = new URLSearchParams({
     latitude: shop.lat,
     longitude: shop.lon,
@@ -16,7 +18,7 @@ export async function weather(date: string): Promise<string[]> {
   const rain = daily.precipitation_probability_max[0];
   if (typeof high !== "number" || typeof rain !== "number")
     throw new Error(`Unexpected weather response: ${JSON.stringify(daily)}`);
-  return [`Weather: high ${Math.round(high)}°F, ${rain}% chance of rain or snow`];
+  return { highF: Math.round(high), rainPct: rain };
 }
 
 export async function events(date: string): Promise<string[]> {
@@ -32,7 +34,7 @@ export async function events(date: string): Promise<string[]> {
   });
   const rows = await stringFetch(`https://data.cityofnewyork.us/resource/tvpp-9vvx.json?${query}`);
   const names: string[] = rows.map((row: { event_name: string }) => row.event_name);
-  return [...new Set(names)].map((name) => `Event nearby: ${name}`);
+  return [...new Set(names)];
 }
 
 // sv-SE formats as "YYYY-MM-DD HH:mm", so times compare as strings.
@@ -60,7 +62,7 @@ export function subwayLines(feed: any, date: string): string[] {
     )
     .map((alert: any) => {
       const text = alert.header_text.translation.find((t: any) => t.language === "en").text;
-      return `Subway: ${text.replace(/\s+/g, " ").trim()}`;
+      return text.replace(/\s+/g, " ").trim();
     });
   return [...new Set<string>(lines)];
 }
@@ -86,7 +88,7 @@ export function schoolLines(html: string, date: string): string[] {
       ({ days, event }) =>
         /schools closed|students do not attend/i.test(event) && days[0] <= date && date <= days.at(-1)!,
     )
-    .map(({ event }) => `Schools: ${event}`);
+    .map(({ event }) => event);
 }
 
 export async function schools(date: string) {

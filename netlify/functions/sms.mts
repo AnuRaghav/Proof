@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import twilio from "twilio";
-import { currentSheet, sheetText } from "../lib/sheet.mts";
+import { currentReport, sheetText } from "../lib/report.mts";
 
 export default async (req: Request) => {
   const token = process.env.TWILIO_AUTH_TOKEN;
@@ -12,7 +12,8 @@ export default async (req: Request) => {
     return new Response("Invalid signature", { status: 403 });
 
   const reply = new twilio.twiml.MessagingResponse();
-  reply.message(sheetText(await currentSheet()));
+  const report = await currentReport();
+  reply.message(sheetText(report.sheet, report.forecast));
   return new Response(reply.toString(), { headers: { "Content-Type": "text/xml" } });
 };
 

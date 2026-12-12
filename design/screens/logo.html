@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof logo: rising dough</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<style>
+body{margin:0}
+@font-face{font-family:Facultad;src:url("../design-system/fonts/Facultad-Regular.otf") format("opentype");font-weight:400;font-style:normal;font-display:swap}
+a{color:#2A1A12}a:hover{color:#1A100B}
+@keyframes proof-rise{0%,100%{transform:scale(1.03,.86)}50%{transform:scale(.98,1.06)}}
+@keyframes proof-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.2)}}
+.dough{transform-box:view-box;transform-origin:60px 76px;animation:proof-rise 3.2s ease-in-out infinite}
+.eyes{transform-box:fill-box;transform-origin:center;animation:proof-blink 6.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.dough,.eyes{animation:none}}
+</style>
+
+</head>
+<body>
+<div style="width: 880px; height: 600px; box-sizing: border-box; background: #F1E6D4; color: #2A1A12; font-family: 'DM Sans', system-ui, sans-serif; padding: 48px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px">
+  <div style="border-radius: 36px; background: #E6D6BE; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px">
+    <div aria-hidden="true" style="position: absolute; width: 300px; height: 300px; border-radius: 50%; background: #B23A2B; top: 36px"></div>
+    <svg role="img" aria-label="Proof logo: smiling dough rising in a baking pan" width="250" height="250" viewBox="0 0 120 120" style="position: relative"><g transform="translate(6 0) scale(0.9 1)"><g class="dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#F2C46D"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+    <div style="position: relative; font-family: Facultad, 'DM Sans', sans-serif; font-size: 56px; line-height: 1; letter-spacing: -0.02em">Proof</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 16px">
+    <div>
+      <h1 style="margin: 0; font-family: Facultad, 'DM Sans', sans-serif; font-weight: 400; font-size: 34px; line-height: 1.1">The rising dough</h1>
+      <p style="margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: #5A4636">Dough in a pan that slowly rises and settles, like it's proofing overnight. It blinks now and then. On small sizes the face drops away.</p>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+      <div style="aspect-ratio: 1; border-radius: 24px; background: #B23A2B; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="76" height="76" viewBox="0 0 120 120"><g transform="translate(6 0) scale(0.9 1)"><g class="dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+      </div>
+      <div style="aspect-ratio: 1; border-radius: 24px; background: #2A1A12; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="76" height="76" viewBox="0 0 120 120"><g transform="translate(6 0) scale(0.9 1)"><g class="dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#E6D6BE"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#E6D6BE"/></g></svg>
+      </div>
+      <div style="aspect-ratio: 1; border-radius: 24px; background: #1F5C4A; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="76" height="76" viewBox="0 0 120 120"><g transform="translate(6 0) scale(0.9 1)"><g class="dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#F1E6D4"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#F1E6D4"/></g></svg>
+      </div>
+    </div>
+    <div style="font-size: 13px; color: #5A4636">App icon · dark · small on green, no face</div>
+    <div style="margin-top: auto; display: flex; gap: 8px"><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><div style="height: 40px; border-radius: 14px; background: #2A1A12; border: 1px solid rgba(42, 26, 18, 0.12)"></div><div style="font-size: 11px; font-weight: 600; color: #2A1A12">#2A1A12</div></div><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><div style="height: 40px; border-radius: 14px; background: #B23A2B; border: 1px solid rgba(42, 26, 18, 0.12)"></div><div style="font-size: 11px; font-weight: 600; color: #2A1A12">#B23A2B</div></div><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><div style="height: 40px; border-radius: 14px; background: #1F5C4A; border: 1px solid rgba(42, 26, 18, 0.12)"></div><div style="font-size: 11px; font-weight: 600; color: #2A1A12">#1F5C4A</div></div><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><div style="height: 40px; border-radius: 14px; background: #E0A526; border: 1px solid rgba(42, 26, 18, 0.12)"></div><div style="font-size: 11px; font-weight: 600; color: #2A1A12">#E0A526</div></div><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><div style="height: 40px; border-radius: 14px; background: #F1E6D4; border: 1px solid rgba(42, 26, 18, 0.12)"></div><div style="font-size: 11px; font-weight: 600; color: #2A1A12">#F1E6D4</div></div></div>
+  </div>
+</div>
+</body>
+</html>

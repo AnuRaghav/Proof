@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildSheet, tomorrow } from "../netlify/lib/sheet.mts";
+import { tomorrow } from "../netlify/lib/dates.mts";
+import { buildSheet } from "../netlify/lib/sheet.mts";
 import { schoolLines, subwayLines } from "../netlify/lib/signals.mts";
 
 test("tomorrow follows the New York date across midnight UTC and clock changes", () => {
@@ -27,15 +28,15 @@ test("subway keeps only disruptions at the shop's stations during opening hours"
     alert("Boarding Change", "635", "2026-12-13T05:00:00Z"),
   ];
   assert.deepEqual(subwayLines({ entity }, "2026-12-13"), [
-    "Subway: Planned - Suspended L03",
-    "Subway: Planned - Reroute R20",
+    "Planned - Suspended L03",
+    "Planned - Reroute R20",
   ]);
 });
 
 test("schools covers every day of a break and fails loudly if the page changes", () => {
   const html = `<tr><td data-title="Date"><span><time datetime="2026-12-24">December 24</time>&ndash;<time datetime="2027-01-01">January 1</time></span></td>
     <td data-title="Event"><span>Winter Recess, <span class="badge">schools closed</span></span></td></tr>`;
-  const closed = ["Schools: Winter Recess, schools closed"];
+  const closed = ["Winter Recess, schools closed"];
   assert.deepEqual(schoolLines(html, "2026-12-23"), []);
   assert.deepEqual(schoolLines(html, "2026-12-24"), closed);
   assert.deepEqual(schoolLines(html, "2027-01-01"), closed);
@@ -43,11 +44,12 @@ test("schools covers every day of a break and fails loudly if the page changes",
   assert.throws(() => schoolLines("<html></html>", "2026-12-24"));
 });
 
-test("one failed signal is named on the sheet, and all failing throws", async () => {
-  const ok = async () => ["a", "b", "c", "d"];
+test("a failed check is saved as null, and all failing throws", async () => {
+  const ok = async () => ["a"];
   const bad = async () => { throw new Error("down"); };
-  assert.deepEqual((await buildSheet("2026-12-13", { ok, bad })).lines, [
-    "a", "b", "c", "1 more from ok", "Could not check bad",
-  ]);
-  await assert.rejects(buildSheet("2026-12-13", { bad }));
+  const weather = async () => ({ highF: 50, rainPct: 10 });
+  const sheet = await buildSheet("2026-12-13", { weather, events: ok, subway: bad, schools: ok });
+  assert.deepEqual(sheet.weather, { highF: 50, rainPct: 10 });
+  assert.equal(sheet.subway, null);
+  await assert.rejects(buildSheet("2026-12-13", { weather: bad, events: bad, subway: bad, schools: bad }));
 });

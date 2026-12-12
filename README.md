@@ -4,7 +4,9 @@ Tomorrow's bake sheet for a small shop, on the web and by text.
 
 - **Nightly job** (`netlify/functions/nightly.mts`): pulls signals through String and saves the sheet to Netlify Blobs. String's fetch API has no webhooks, so we call it.
 - **Text webhook** (`POST /api/sms`): Twilio calls it when someone texts the shop number. It checks the signature and replies with the sheet.
-- **Web page** (`index.html`): reads `GET /api/forecast`.
+- **App** (`src/`, React + Tailwind + shadcn/ui, built from `design/`): Tomorrow, Signals, History, Menu and Shop setup. Reads `GET /api/report`, `GET /api/history` and `GET|POST /api/shop`.
+- **Sandbox register** (`netlify/lib/register.mts`): one demo Union Square bakery with stable made-up sales, connected from Shop setup. Real registers (Square, Toast, Clover) are not connected.
+- **Forecast** (`netlify/lib/forecast.mts`): usual = median of the same weekday over four weeks, adjusted by each signal's starting estimate, capped at ±30%.
 
 ## Run
 
@@ -23,6 +25,10 @@ Put them in `.env` locally and in the Netlify site settings when deployed.
 | `TWILIO_AUTH_TOKEN` | Auth token from the Twilio console |
 
 The shop's location, station and hours are in `netlify/lib/shop.mts`. It is a demo shop at Union Square for now.
+
+## Install on a phone
+
+Open https://proof-forcaster.netlify.app, then Share → Add to Home Screen (iPhone) or ⋮ → Add to Home screen (Android). It opens full-screen with its own icon.
 
 ## Connect the phone
 

@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Proof logo animations</title>
+<style>/* Proof logo animations — "rising dough"
+   Works on the SVG markup in ProofLogo.tsx / proof-logo.svg.
+   State is set with a class on the <svg>: pl--intro | pl--idle | pl--thinking | pl--ready | pl--static */
+
+.proof-logo { display: inline-block; overflow: visible; }
+
+/* Pivot points (viewBox is 0 0 120 120; the dough sits on the pan rim at y = 76) */
+.proof-logo .pl-wobble,
+.proof-logo .pl-dough { transform-box: view-box; transform-origin: 60px 76px; }
+.proof-logo .pl-eyes  { transform-box: fill-box; transform-origin: center; }
+.proof-logo .pl-smile { transform-box: fill-box; transform-origin: 50% 0%; }
+
+/* 1. Idle: dough slowly proofs (rises and settles), blinks now and then */
+@keyframes pl-rise  { 0%, 100% { transform: scale(1.03, .86); } 50% { transform: scale(.98, 1.06); } }
+@keyframes pl-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.2); } }
+
+/* 2. Thinking: quicker rise with a gentle side-to-side wobble (use while the forecast loads) */
+@keyframes pl-wobble { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+
+/* 3. Ready: dough pops up, overshoots, settles; smile widens (play once when the bake sheet is ready) */
+@keyframes pl-pop  { 0% { transform: scale(1, .86); } 35% { transform: scale(.9, 1.22); } 60% { transform: scale(1.06, .94); } 80% { transform: scale(.98, 1.03); } 100% { transform: scale(1, 1); } }
+@keyframes pl-grin { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(1.3, 1.35); } }
+
+/* 4. Intro: dough rises out of the pan (splash screen / onboarding) */
+@keyframes pl-intro { 0% { transform: scale(.9, .12); } 60% { transform: scale(.97, 1.1); } 80% { transform: scale(1.02, .96); } 100% { transform: scale(1, 1); } }
+@keyframes pl-face-in { 0%, 45% { opacity: 0; } 100% { opacity: 1; } }
+
+.pl--idle .pl-dough     { animation: pl-rise 3.2s ease-in-out infinite; }
+.pl--idle .pl-eyes      { animation: pl-blink 6.4s ease-in-out infinite; }
+
+.pl--thinking .pl-dough  { animation: pl-rise 1.2s ease-in-out infinite; }
+.pl--thinking .pl-wobble { animation: pl-wobble 1.2s ease-in-out infinite; }
+
+.pl--ready .pl-dough { animation: pl-pop .8s cubic-bezier(.34, 1.56, .64, 1) both, pl-rise 3.2s ease-in-out .8s infinite; }
+.pl--ready .pl-smile { animation: pl-grin .8s cubic-bezier(.34, 1.56, .64, 1) both; }
+.pl--ready .pl-eyes  { animation: pl-blink 6.4s ease-in-out 1.2s infinite; }
+
+.pl--intro .pl-dough { animation: pl-intro 1.4s cubic-bezier(.22, 1, .36, 1) both, pl-rise 3.2s ease-in-out 1.4s infinite; }
+.pl--intro .pl-face  { animation: pl-face-in 1.4s ease-out both; }
+.pl--intro .pl-eyes  { animation: pl-blink 6.4s ease-in-out 2s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .proof-logo * { animation: none !important; }
+}
+
+body{margin:0;padding:40px;background:#F1E6D4;color:#2A1A12;font-family:system-ui,-apple-system,sans-serif}
+h1{margin:0 0 6px;font-size:28px} .sub{margin:0 0 28px;color:#5A4636}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card{background:#FFFAF2;border-radius:24px;padding:20px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.card h2{margin:4px 0 0;font-size:18px} .card p{margin:0;font-size:14px;line-height:1.4;color:#5A4636}
+code{font-size:12px;background:#E6D6BE;padding:3px 8px;border-radius:8px}
+button{margin-top:4px;min-height:40px;padding:0 16px;border-radius:20px;border:0;background:#2A1A12;color:#F1E6D4;font-weight:600;cursor:pointer}
+.row{display:flex;gap:16px;align-items:center;margin-top:28px;flex-wrap:wrap}
+.tile{width:120px;height:120px;border-radius:28px;display:flex;align-items:center;justify-content:center}
+</style></head><body>
+<h1>Proof logo animations</h1><p class="sub">Four states for the rising-dough mark. All respect the system's reduce-motion setting.</p>
+<div class="grid"><div class="card"><svg class="proof-logo pl--intro" id="m-intro" width="140" height="140" viewBox="0 0 120 120" role="img" aria-label="Proof, Intro"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+<h2>Intro</h2><p>Rises out of the pan. Splash screen, first launch.</p><code>&lt;ProofLogo state="intro" /&gt;</code><button type="button" onclick="replay('intro')">Replay</button></div><div class="card"><svg class="proof-logo pl--idle" id="m-idle" width="140" height="140" viewBox="0 0 120 120" role="img" aria-label="Proof, Idle"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+<h2>Idle</h2><p>Slow proofing breath and a blink. Default everywhere.</p><code>&lt;ProofLogo state="idle" /&gt;</code></div><div class="card"><svg class="proof-logo pl--thinking" id="m-thinking" width="140" height="140" viewBox="0 0 120 120" role="img" aria-label="Proof, Thinking"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+<h2>Thinking</h2><p>Quick rise with a wobble. While the forecast loads.</p><code>&lt;ProofLogo state="thinking" /&gt;</code></div><div class="card"><svg class="proof-logo pl--ready" id="m-ready" width="140" height="140" viewBox="0 0 120 120" role="img" aria-label="Proof, Ready"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+<h2>Ready</h2><p>Pops up and grins once. When tonight's bake sheet is ready.</p><code>&lt;ProofLogo state="ready" /&gt;</code><button type="button" onclick="replay('ready')">Replay</button></div></div>
+<div class="row">
+<div class="tile" style="background:#B23A2B"><svg class="proof-logo pl--idle" width="96" height="96" viewBox="0 0 120 120" aria-hidden="true"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#F2C46D"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg></div>
+<div class="tile" style="background:#2A1A12"><svg class="proof-logo pl--idle" width="96" height="96" viewBox="0 0 120 120" aria-hidden="true"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#F1E6D4"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#F1E6D4"/></g></svg></div>
+<div class="tile" style="background:#1F5C4A"><svg class="proof-logo pl--idle" width="96" height="96" viewBox="0 0 120 120" aria-hidden="true"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#F1E6D4"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#F1E6D4"/></g></svg></div>
+<div class="tile" style="background:#FFFAF2"><svg width="32" height="32" viewBox="0 0 120 120" aria-hidden="true"><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg></div>
+</div>
+<script>function replay(k){const el=document.getElementById('m-'+k);const c=el.getAttribute('class');el.setAttribute('class','proof-logo');void el.getBoundingClientRect();el.setAttribute('class',c);}</script>
+</body></html>

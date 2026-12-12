@@ -1,6 +1,9 @@
 import type { Config } from "@netlify/functions";
-import { currentSheet, sheetText } from "../lib/sheet.mts";
+import { currentReport, sheetText } from "../lib/report.mts";
 
-export default async () => new Response(sheetText(await currentSheet()));
+export default async () => {
+  const report = await currentReport();
+  return new Response(sheetText(report.sheet, report.forecast));
+};
 
 export const config: Config = { path: "/api/forecast", method: "GET" };

@@ -1,0 +1,99 @@
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { ChartHistogramIcon, Location01Icon, Moon02Icon, Notebook01Icon, Store01Icon } from "@hugeicons/core-free-icons";
+import { motion } from "motion/react";
+import type { ReactNode } from "react";
+import { ProofLogo } from "@/components/ProofLogo";
+import { Backdrop } from "@/components/parts";
+import { spring } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+type NavItem = { href: string; label: string; short?: string; icon: IconSvgElement; desktopOnly?: boolean };
+
+const nav: NavItem[] = [
+  { href: "/", label: "Tomorrow", short: "Tonight", icon: Moon02Icon },
+  { href: "/signals", label: "Signals", icon: Location01Icon },
+  { href: "/history", label: "History", icon: ChartHistogramIcon },
+  { href: "/menu", label: "Menu", icon: Notebook01Icon, desktopOnly: true },
+  { href: "/setup", label: "Shop setup", short: "Shop", icon: Store01Icon },
+];
+
+const isActive = (route: string, href: string) => (href === "/" ? route === "/" : route.startsWith(href));
+
+export function Shell({ route, subtitle, children }: { route: string; subtitle: string; children: ReactNode }) {
+  return (
+    <div className="relative min-h-dvh md:flex">
+      <Backdrop />
+      <aside className="glass no-print sticky top-2.5 m-2.5 mr-0 hidden h-[calc(100dvh-20px)] w-[212px] shrink-0 flex-col gap-[18px] rounded-[18px] px-2.5 py-3.5 md:flex">
+        <a href="#/" className="flex items-center gap-2 px-1.5 text-foreground no-underline">
+          <ProofLogo size={30} title={null} shine={false} />
+          <span>
+            <span className="display block text-xl leading-none">Proof</span>
+            <span className="label mt-1 block text-[10px]">{subtitle}</span>
+          </span>
+        </a>
+        <nav aria-label="Main" className="flex flex-col gap-0.5">
+          {nav.map((item) => {
+            const active = isActive(route, item.href);
+            return (
+              <a
+                key={item.href}
+                href={`#${item.href}`}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-sm text-foreground no-underline transition-colors duration-[var(--dur-micro)]",
+                  active ? "font-semibold text-espresso" : "hover:bg-accent",
+                )}
+              >
+                {active && <motion.span layoutId="nav-desktop" transition={spring.snappy} className="absolute inset-0 rounded-[10px] bg-ink" />}
+                <HugeiconsIcon icon={item.icon} className="relative size-[18px]" />
+                <span className="relative">{item.label}</span>
+              </a>
+            );
+          })}
+        </nav>
+      </aside>
+
+      <div className="min-w-0 flex-1 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-6">{children}</div>
+
+      <nav
+        aria-label="Main"
+        className="glass no-print fixed inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] z-20 grid h-[58px] grid-cols-4 rounded-[29px] p-1.5 md:hidden"
+      >
+        {nav
+          .filter((item) => !item.desktopOnly)
+          .map((item) => {
+            const active = isActive(route, item.href);
+            return (
+              <a
+                key={item.href}
+                href={`#${item.href}`}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex flex-col items-center justify-center gap-0.5 rounded-[23px] text-[11px] no-underline",
+                  active ? "font-bold text-foreground" : "font-medium text-ink-muted",
+                )}
+              >
+                {active && <motion.span layoutId="nav-phone" transition={spring.snappy} className="absolute inset-0 rounded-[23px] bg-surface-3" />}
+                <HugeiconsIcon icon={item.icon} className="relative size-5" />
+                <span className="relative">{item.short ?? item.label}</span>
+              </a>
+            );
+          })}
+      </nav>
+    </div>
+  );
+}
+
+// Phone header: logo, name and shop type. The sidebar carries these on desktop.
+export function PhoneHeader({ type, right }: { type: string; right?: ReactNode }) {
+  return (
+    <header className="flex h-11 items-center justify-between md:hidden">
+      <div className="flex items-center gap-1.5">
+        <ProofLogo size={28} title={null} shine={false} />
+        <span className="display text-[21px] tracking-[-0.01em]">Proof</span>
+        <span className="num rounded-[6px] bg-neutral-bg px-2 py-[3px] text-[10.5px] tracking-[0.06em] uppercase">{type}</span>
+      </div>
+      {right}
+    </header>
+  );
+}

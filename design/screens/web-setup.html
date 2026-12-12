@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web dashboard: shop setup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<style>
+body{margin:0}
+@font-face{font-family:Facultad;src:url("../design-system/fonts/Facultad-Regular.otf") format("opentype");font-weight:400;font-style:normal;font-display:swap}
+a{color:#2A1A12}a:hover{color:#1A100B}
+.glass{-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(255,255,255,.65);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 28px rgba(42,26,18,.1)}
+@keyframes proof-rise{0%,100%{transform:scale(1.03,.86)}50%{transform:scale(.98,1.06)}}
+.dough{transform-box:view-box;transform-origin:60px 76px;animation:proof-rise 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.dough{animation:none}}
+</style>
+
+</head>
+<body>
+<div style="min-height: 100vh; background: #F1E6D4; color: #2A1A12; font-family: 'DM Sans', system-ui, sans-serif; display: flex; flex-wrap: wrap; position: relative; overflow: hidden">
+  <div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden">
+    <div style="position: absolute; width: 640px; height: 640px; border-radius: 50%; background: #E0A526; top: -280px; right: -160px; filter: blur(70px); opacity: 0.65"></div>
+    <div style="position: absolute; width: 460px; height: 460px; border-radius: 50%; background: #1F5C4A; bottom: -220px; left: 140px; filter: blur(80px); opacity: 0.32"></div>
+    <div style="position: absolute; width: 380px; height: 380px; border-radius: 50%; background: #E0A526; top: 300px; right: 30%; filter: blur(90px); opacity: 0.35"></div>
+    <div style="position: absolute; width: 360px; height: 360px; border-radius: 50%; background: #E0A526; top: -120px; left: -160px; filter: blur(80px); opacity: 0.3"></div>
+  </div>
+  <aside class="glass" style="position: relative; margin: 16px 0 16px 16px; border-radius: 28px; flex: 1 1 216px; max-width: 100%; box-sizing: border-box; padding: 24px 18px; background: rgba(255, 251, 244, 0.42); display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 6px">
+      <svg aria-hidden="true" width="38" height="38" viewBox="0 0 120 120"><g transform="translate(6 0) scale(0.9 1)"><g class="dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+      <div>
+        <div style="font-family: Facultad, 'DM Sans', sans-serif; font-size: 24px; line-height: 1">Proof</div>
+        <div style="font-size: 12px; color: #5A4636; margin-top: 2px">[Shop name]</div>
+      </div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 4px">
+      <a href="web-bake-sheet.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1A12; text-decoration: none; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg>Tomorrow</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1A12; text-decoration: none; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Signals</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1A12; text-decoration: none; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>History</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1A12; text-decoration: none; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Menu</a>
+      <a href="web-setup.html" aria-current="page" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: #2A1A12; color: #F1E6D4; text-decoration: none; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Shop setup</a>
+    </nav>
+  </aside>
+
+  <main style="position: relative; flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 40px 48px">
+    <div style="max-width: 1140px; display: flex; flex-direction: column; gap: 22px">
+      <h1 style="margin: 0; font-family: Facultad, 'DM Sans', sans-serif; font-weight: 400; font-size: 46px; line-height: 1.05; letter-spacing: -0.02em">Let's get Proof baking</h1>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+        <section class="glass" style="flex: 2 1 560px; min-width: 0; background: rgba(255, 255, 255, 0.62); border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: Facultad, 'DM Sans', sans-serif; font-weight: 400; font-size: 24px">Four quick steps</h2>
+            <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600"><span>1 of 4 done</span><span aria-hidden="true" style="width: 140px; height: 8px; border-radius: 4px; background: #E6D6BE; overflow: hidden; display: block"><span style="display: block; width: 25%; height: 100%; background: #1F5C4A; border-radius: 4px"></span></span></div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.6)">
+            <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #1F5C4A; flex: none; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
+            <div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Your shop</div><div style="font-size: 13px; color: #5A4636">[Shop name] · Bakery · [Street address]</div></div>
+            <a href="#" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Edit</a>
+          </div>
+
+          <div style="border-radius: 22px; background: rgba(238, 223, 199, 0.7); padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; align-items: center; gap: 14px">
+              <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #2A1A12; color: #F1E6D4; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">2</span>
+              <div style="flex: 1"><div style="font-size: 17px; font-weight: 700">Connect your register</div><div style="font-size: 13px; color: #5A4636">About 2 minutes. Read-only, never touches prices or payments.</div></div>
+            </div>
+            <div role="radiogroup" aria-label="Your register" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+              <button type="button" role="radio" aria-checked="true" style="height: 76px; border-radius: 18px; border: 2px solid #2A1A12; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 14px 'DM Sans', sans-serif; color: #2A1A12"><span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #2A1A12; color: #F1E6D4; display: flex; align-items: center; justify-content: center; font-size: 12px">S</span>Square</button>
+              <button type="button" role="radio" aria-checked="false" style="height: 76px; border-radius: 18px; border: 1px solid #D9C7AC; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 14px 'DM Sans', sans-serif; color: #2A1A12"><span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #E6D6BE; display: flex; align-items: center; justify-content: center; font-size: 12px">T</span>Toast</button>
+              <button type="button" role="radio" aria-checked="false" style="height: 76px; border-radius: 18px; border: 1px solid #D9C7AC; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 14px 'DM Sans', sans-serif; color: #2A1A12"><span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #E6D6BE; display: flex; align-items: center; justify-content: center; font-size: 12px">C</span>Clover</button>
+              <button type="button" role="radio" aria-checked="false" style="height: 76px; border-radius: 18px; border: 1.5px dashed #A88F72; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 14px 'DM Sans', sans-serif; color: #2A1A12"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2A1A12" stroke-width="2.5" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Sales file</button>
+            </div>
+            <div style="display: flex; justify-content: flex-end"><button type="button" style="height: 48px; padding: 0 24px; border-radius: 24px; border: 0; background: #2A1A12; color: #F1E6D4; font: 600 15px 'DM Sans', sans-serif">Connect Square</button></div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 16px; border-radius: 18px; border: 1px solid rgba(42, 26, 18, 0.12); background: rgba(255, 255, 255, 0.35)">
+            <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #A88F72; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">3</span>
+            <div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Pick what you bake fresh</div><div style="font-size: 13px; color: #5A4636">We'll pull your items from the register · 1 min</div></div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 16px; border-radius: 18px; border: 1px solid rgba(42, 26, 18, 0.12); background: rgba(255, 255, 255, 0.35)">
+            <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #A88F72; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">4</span>
+            <div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Choose shops to watch</div><div style="font-size: 13px; color: #5A4636">Competitors nearby, so we know when they close · 1 min</div></div>
+          </div>
+        </section>
+
+        <aside style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <section style="position: relative; overflow: hidden; border-radius: 28px; background: #E0A526; padding: 22px; min-height: 220px; box-sizing: border-box">
+            <div aria-hidden="true" style="position: absolute; right: -40px; bottom: -60px; width: 200px; height: 200px; border-radius: 50%; background: #ECBC55"></div>
+            <svg aria-hidden="true" width="110" height="110" viewBox="0 0 120 120" style="position: absolute; right: 14px; bottom: 6px"><g transform="translate(6 0) scale(0.9 1)"><g class="dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#F7DFA8"/><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
+            <h2 style="position: relative; margin: 0; max-width: 200px; font-family: Facultad, 'DM Sans', sans-serif; font-weight: 400; font-size: 26px; line-height: 1.15; color: #1A100B">Your first bake sheet arrives tonight</h2>
+            <p style="position: relative; margin: 8px 0 0; max-width: 170px; font-size: 14px; line-height: 1.45; color: #1A100B">Finish setup and check back at 8 PM.</p>
+          </section>
+          <section class="glass" style="border-radius: 24px; background: rgba(255, 251, 244, 0.45); padding: 20px; display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 700">Proof watches every night</h2>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <span style="padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); font-size: 13px; font-weight: 500">Weather</span>
+              <span style="padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); font-size: 13px; font-weight: 500">Street events</span>
+              <span style="padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); font-size: 13px; font-weight: 500">Subway alerts</span>
+              <span style="padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); font-size: 13px; font-weight: 500">School calendar</span>
+              <span style="padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); font-size: 13px; font-weight: 500">Competitors</span>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

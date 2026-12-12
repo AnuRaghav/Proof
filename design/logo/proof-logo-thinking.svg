@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="proof-logo pl--thinking" width="256" height="256" viewBox="0 0 120 120" role="img" aria-label="Proof is working"><style>/* Proof logo animations — "rising dough"
+   Works on the SVG markup in ProofLogo.tsx / proof-logo.svg.
+   State is set with a class on the <svg>: pl--intro | pl--idle | pl--thinking | pl--ready | pl--static */
+
+.proof-logo { display: inline-block; overflow: visible; }
+
+/* Pivot points (viewBox is 0 0 120 120; the dough sits on the pan rim at y = 76) */
+.proof-logo .pl-wobble,
+.proof-logo .pl-dough { transform-box: view-box; transform-origin: 60px 76px; }
+.proof-logo .pl-eyes  { transform-box: fill-box; transform-origin: center; }
+.proof-logo .pl-smile { transform-box: fill-box; transform-origin: 50% 0%; }
+
+/* 1. Idle: dough slowly proofs (rises and settles), blinks now and then */
+@keyframes pl-rise  { 0%, 100% { transform: scale(1.03, .86); } 50% { transform: scale(.98, 1.06); } }
+@keyframes pl-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.2); } }
+
+/* 2. Thinking: quicker rise with a gentle side-to-side wobble (use while the forecast loads) */
+@keyframes pl-wobble { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+
+/* 3. Ready: dough pops up, overshoots, settles; smile widens (play once when the bake sheet is ready) */
+@keyframes pl-pop  { 0% { transform: scale(1, .86); } 35% { transform: scale(.9, 1.22); } 60% { transform: scale(1.06, .94); } 80% { transform: scale(.98, 1.03); } 100% { transform: scale(1, 1); } }
+@keyframes pl-grin { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(1.3, 1.35); } }
+
+/* 4. Intro: dough rises out of the pan (splash screen / onboarding) */
+@keyframes pl-intro { 0% { transform: scale(.9, .12); } 60% { transform: scale(.97, 1.1); } 80% { transform: scale(1.02, .96); } 100% { transform: scale(1, 1); } }
+@keyframes pl-face-in { 0%, 45% { opacity: 0; } 100% { opacity: 1; } }
+
+.pl--idle .pl-dough     { animation: pl-rise 3.2s ease-in-out infinite; }
+.pl--idle .pl-eyes      { animation: pl-blink 6.4s ease-in-out infinite; }
+
+.pl--thinking .pl-dough  { animation: pl-rise 1.2s ease-in-out infinite; }
+.pl--thinking .pl-wobble { animation: pl-wobble 1.2s ease-in-out infinite; }
+
+.pl--ready .pl-dough { animation: pl-pop .8s cubic-bezier(.34, 1.56, .64, 1) both, pl-rise 3.2s ease-in-out .8s infinite; }
+.pl--ready .pl-smile { animation: pl-grin .8s cubic-bezier(.34, 1.56, .64, 1) both; }
+.pl--ready .pl-eyes  { animation: pl-blink 6.4s ease-in-out 1.2s infinite; }
+
+.pl--intro .pl-dough { animation: pl-intro 1.4s cubic-bezier(.22, 1, .36, 1) both, pl-rise 3.2s ease-in-out 1.4s infinite; }
+.pl--intro .pl-face  { animation: pl-face-in 1.4s ease-out both; }
+.pl--intro .pl-eyes  { animation: pl-blink 6.4s ease-in-out 2s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .proof-logo * { animation: none !important; }
+}
+</style><g transform="translate(6 0) scale(0.9 1)"><g class="pl-wobble"><g class="pl-dough"><path d="M30 76C22.5 71 20 61 20 52C20 35 38 24 60 24S100 35 100 52C100 61 97.5 71 90 76Z" fill="#E0A526"/><ellipse cx="38" cy="35" rx="6" ry="3" transform="rotate(-32 38 35)" fill="#FFF6E4" opacity=".7"/><g class="pl-face"><g class="pl-eyes"><path d="M43.6 44.6c1.6 2.9 5.4 3.6 8.3.6M67.9 45.2c2 2.6 5.9 2.7 8.2-.1" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g><path class="pl-smile" d="M52.3 53.4c1.9 3.4 5.3 5.4 9.1 4.9c2.3-.3 4.2-1.6 5.5-3.7" fill="none" stroke="#2A1A12" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><rect x="12" y="70" width="96" height="11" rx="5.5" fill="#2A1A12"/><path d="M21 79h78l-4.4 17.2a6 6 0 0 1-5.8 4.5H31.2a6 6 0 0 1-5.8-4.5z" fill="#2A1A12"/></g></svg>
