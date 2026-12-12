@@ -1,9 +1,10 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { ChartHistogramIcon, Location01Icon, Moon02Icon, Notebook01Icon, Store01Icon } from "@hugeicons/core-free-icons";
+import { ChartHistogramIcon, Location01Icon, Moon02Icon, Notebook01Icon, Store01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
 import { spring } from "@/lib/motion";
+import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; short?: string; icon: IconSvgElement; desktopOnly?: boolean };
@@ -15,6 +16,21 @@ const nav: NavItem[] = [
   { href: "/menu", label: "Menu", icon: Notebook01Icon, desktopOnly: true },
   { href: "/setup", label: "Shop setup", short: "Shop", icon: Store01Icon },
 ];
+
+export function ThemeToggle({ className }: { className?: string }) {
+  const { theme, toggle } = useTheme();
+  const next = theme === "light" ? "dark" : "light";
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={`Switch to ${next} theme`}
+      className={cn("no-print flex size-11 items-center justify-center rounded-full text-foreground transition-colors duration-[var(--dur-micro)] hover:bg-accent", className)}
+    >
+      <HugeiconsIcon icon={theme === "light" ? Moon02Icon : Sun03Icon} className="size-5" />
+    </button>
+  );
+}
 
 const isActive = (route: string, href: string) => (href === "/" ? route === "/" : route.startsWith(href));
 
@@ -39,7 +55,7 @@ export function Shell({ route, subtitle, children }: { route: string; subtitle: 
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-sm text-foreground no-underline transition-colors duration-[var(--dur-micro)]",
-                  active ? "font-semibold text-espresso" : "hover:bg-accent",
+                  active ? "font-semibold text-on-ink" : "hover:bg-accent",
                 )}
               >
                 {active && <motion.span layoutId="nav-desktop" transition={spring.snappy} className="absolute inset-0 rounded-[10px] bg-ink" />}
@@ -49,6 +65,7 @@ export function Shell({ route, subtitle, children }: { route: string; subtitle: 
             );
           })}
         </nav>
+        <ThemeToggle className="mt-auto self-start" />
       </aside>
 
       <div className="min-w-0 flex-1 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-6">{children}</div>
@@ -91,7 +108,10 @@ export function PhoneHeader({ type, right }: { type: string; right?: ReactNode }
         <span className="display text-[21px] tracking-[-0.01em]">Proof</span>
         <span className="num rounded-[6px] bg-neutral-bg px-2 py-[3px] text-[10.5px] tracking-[0.06em] uppercase">{type}</span>
       </div>
-      {right}
+      <div className="flex items-center gap-1">
+        {right}
+        <ThemeToggle className="-mr-2" />
+      </div>
     </header>
   );
 }

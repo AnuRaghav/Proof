@@ -12,6 +12,10 @@
     <meta name="apple-mobile-web-app-title" content="Proof" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <title>Proof</title>
+    <!-- set the theme before first paint so a light-mode phone doesn't flash dark -->
+    <script>
+      document.documentElement.dataset.theme = localStorage.getItem("proof-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -20,6 +20,7 @@
     --color-awning: var(--awning);
     --color-milk: var(--milk);
     --color-ink: var(--ink);
+    --color-on-ink: var(--on-ink);
     --color-night: var(--night);
     --color-surface-1: var(--surface-1);
     --color-surface-2: var(--surface-2);
@@ -104,6 +105,9 @@
   --surface-2: rgba(241, 230, 212, 0.08);
   --surface-3: rgba(241, 230, 212, 0.13);
   --panel: #221711;          /* solid cards, one step up from the page */
+  --on-ink: #2a1a12;         /* text on an ink-filled chip, pill or step number */
+  --logo-dough: #f2c46d;
+  --logo-pan: #f1e6d4;
 
   --background: var(--night);
   --foreground: var(--ink);
@@ -112,7 +116,7 @@
   --popover: var(--espresso);
   --popover-foreground: var(--ink);
   --primary: var(--ink);
-  --primary-foreground: var(--espresso);
+  --primary-foreground: var(--on-ink);
   --secondary: var(--espresso);
   --secondary-foreground: var(--ink);
   --muted: var(--espresso);
@@ -129,6 +133,35 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --dur-press: 100ms;
   --dur-micro: 150ms;
+}
+
+/* Flour & Awning (light): flour white page, white cards, roast-brown text, awning green.
+   Same token names as the night theme, so screens don't change per theme. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --night: #f4f4f1;
+  --ink: #1e1712;
+  --on-ink: #ffffff;
+  --awning: #1f5c4a;
+  --text-muted: #6a5d51;
+  --text-up: #7a5200;
+  --text-down: #17493b;
+  --up-bg: rgba(224, 165, 38, 0.2);
+  --down-bg: rgba(31, 92, 74, 0.12);
+  --neutral-bg: rgba(30, 23, 18, 0.06);
+  --line: rgba(30, 23, 18, 0.08);
+  --line-strong: rgba(30, 23, 18, 0.13);
+  --surface-1: rgba(30, 23, 18, 0.025);
+  --surface-2: rgba(30, 23, 18, 0.045);
+  --surface-3: rgba(30, 23, 18, 0.08);
+  --panel: #ffffff;
+  --logo-dough: #e0a526;
+  --logo-pan: #2a1a12;
+  --popover: #ffffff;
+  --secondary: #ecebe6;
+  --muted: #ecebe6;
+  --destructive: #b23a2b;
+  --input: rgba(30, 23, 18, 0.2);
 }
 
 @layer base {

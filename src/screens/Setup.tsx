@@ -28,7 +28,7 @@ function StepScreen({ step, back, children }: { step: number; back: string; chil
         </a>
         <div role="img" aria-label={`Step ${step} of 3`} className="glass flex h-8 items-center gap-1.5 rounded-2xl px-3">
           {[1, 2, 3].map((n) => (
-            <span key={n} className={cn("h-2 rounded", n < step ? "w-[22px] bg-awning" : n === step ? "w-[22px] bg-ink" : "w-2 bg-[rgba(241,230,212,0.25)]")} />
+            <span key={n} className={cn("h-2 rounded", n < step ? "w-[22px] bg-awning" : n === step ? "w-[22px] bg-ink" : "w-2 bg-ink/25")} />
           ))}
         </div>
         <div className="w-[34px]" />
@@ -76,9 +76,9 @@ export function SetupType() {
       <StepTitle title="What kind of shop do you run?" text="We'll set up the right items, units and signals. The sandbox demo is a bakery; other shop types are coming." />
       <RadioPrimitive.Root value={type} onValueChange={setType} aria-label="Type of shop" className="glass mt-[18px] grid grid-cols-2 gap-2 rounded-[28px] p-2">
         {shopTypeList.map((s) => (
-          <RadioPrimitive.Item key={s.id} value={s.id} disabled={s.id !== "bakery"} className={cn(cardClass, "h-20", s.id === "other" && "border-[1.5px] border-dashed border-[rgba(241,230,212,0.3)] bg-surface-1")}>
+          <RadioPrimitive.Item key={s.id} value={s.id} disabled={s.id !== "bakery"} className={cn(cardClass, "h-20", s.id === "other" && "border-[1.5px] border-dashed border-ink/30 bg-surface-1")}>
             <span className="flex items-center gap-2 text-[15px] font-semibold">
-              <span aria-hidden className={cn("flex size-[30px] shrink-0 items-center justify-center rounded-full", type === s.id ? "bg-ink text-espresso" : "bg-neutral-bg")}>
+              <span aria-hidden className={cn("flex size-[30px] shrink-0 items-center justify-center rounded-full", type === s.id ? "bg-ink text-on-ink" : "bg-neutral-bg")}>
                 <HugeiconsIcon icon={s.icon} className="size-[17px]" />
               </span>
               {s.name}
@@ -132,8 +132,8 @@ export function SetupRegister() {
       ) : (
         <RadioPrimitive.Root value={choice} onValueChange={setChoice} aria-label="Your register" className="glass mt-2.5 grid grid-cols-2 gap-2.5 rounded-[28px] p-2">
           {shown.map((r) => (
-            <RadioPrimitive.Item key={r.id} value={r.id} disabled={r.id !== "sandbox"} className={cn(cardClass, "h-[84px] px-3.5", r.id === "file" && "border-[1.5px] border-dashed border-[rgba(241,230,212,0.3)] bg-surface-1")}>
-              <span aria-hidden className={cn("num flex size-[30px] items-center justify-center rounded-full text-[13px]", choice === r.id ? "bg-ink text-espresso" : "bg-neutral-bg")}>
+            <RadioPrimitive.Item key={r.id} value={r.id} disabled={r.id !== "sandbox"} className={cn(cardClass, "h-[84px] px-3.5", r.id === "file" && "border-[1.5px] border-dashed border-ink/30 bg-surface-1")}>
+              <span aria-hidden className={cn("num flex size-[30px] items-center justify-center rounded-full text-[13px]", choice === r.id ? "bg-ink text-on-ink" : "bg-neutral-bg")}>
                 {r.mark || <HugeiconsIcon icon={Upload01Icon} className="size-3.5" />}
               </span>
               <span>
@@ -254,7 +254,7 @@ export function ItemsForm({ catalog, chosen, submitLabel, onSaved }: { catalog: 
                     <Checkbox
                       checked={checked}
                       onCheckedChange={(on) => field.handleChange(on ? [...field.state.value, item.id] : field.state.value.filter((id) => id !== item.id))}
-                      className="size-5 border-[rgba(241,230,212,0.4)] data-checked:border-ink data-checked:bg-ink"
+                      className="size-5 border-ink/40 data-checked:border-ink data-checked:bg-ink"
                     />
                     <span className="flex-1 text-sm font-medium">{item.name}</span>
                     <span className="num text-[13px] text-ink-muted">{item.last7} {item.unit} / 7 days</span>
@@ -347,7 +347,7 @@ export function SetupChecklist() {
             i === next ? (
               <div key={s.title} className="flex flex-col gap-3.5 rounded-[22px] border border-[rgba(224,165,38,0.3)] bg-[rgba(224,165,38,0.1)] p-4 md:p-5">
                 <div className="flex items-center gap-3.5">
-                  <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink text-[13px] font-bold text-espresso">{i + 1}</span>
+                  <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink text-[13px] font-bold text-on-ink">{i + 1}</span>
                   <div className="flex-1">
                     <div className="text-[17px] font-bold">{s.title}</div>
                     <div className="text-[13px] text-ink-muted">{s.note}</div>
@@ -362,7 +362,7 @@ export function SetupChecklist() {
                 {s.done ? (
                   <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-awning text-white"><HugeiconsIcon icon={Tick02Icon} className="size-3.5" strokeWidth={3} /></span>
                 ) : (
-                  <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[rgba(241,230,212,0.35)] text-[13px] font-bold">{i + 1}</span>
+                  <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink/35 text-[13px] font-bold">{i + 1}</span>
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] font-semibold">{s.title}<span className="sr-only">{s.done ? " (done)" : ""}</span></div>

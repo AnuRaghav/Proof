@@ -49,8 +49,8 @@ export function ProofLogo({
   className,
   style,
 }: ProofLogoProps) {
-  const dough = colors?.dough ?? PROOF_COLORS.mustardLight;
-  const pan = colors?.pan ?? PROOF_COLORS.steamedMilk;
+  const dough = colors?.dough ?? "var(--logo-dough)";
+  const pan = colors?.pan ?? "var(--logo-pan)";
   const faceColor = colors?.face ?? PROOF_COLORS.espresso;
   const shineColor = colors?.shine ?? PROOF_COLORS.shine;
   const stroke = size < 48 ? 4.2 : 3.5;

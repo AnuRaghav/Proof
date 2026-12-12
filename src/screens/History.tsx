@@ -43,7 +43,7 @@ export function History() {
                   <YAxis tick={axis} tickLine={false} axisLine={false} width={34} domain={["dataMin - 3", "dataMax + 3"]} allowDecimals={false} />
                   <Line dataKey="sold" stroke="var(--ink)" strokeWidth={2} dot={false} isAnimationActive={false} />
                   <Line dataKey="usual" stroke="var(--awning)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
-                  <Tooltip labelFormatter={(d) => dateLabel(String(d))} formatter={(v, n) => [`${v} doz`, n === "sold" ? "Sold" : "Usual"]} contentStyle={{ background: "#2A1A12", border: "1px solid rgba(241,230,212,.14)", borderRadius: 10, fontSize: 13 }} labelStyle={{ color: "var(--ink)" }} itemStyle={{ color: "var(--ink)" }} />
+                  <Tooltip labelFormatter={(d) => dateLabel(String(d))} formatter={(v, n) => [`${v} doz`, n === "sold" ? "Sold" : "Usual"]} contentStyle={{ background: "var(--popover)", border: "1px solid var(--line-strong)", borderRadius: 10, fontSize: 13 }} labelStyle={{ color: "var(--ink)" }} itemStyle={{ color: "var(--ink)" }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

@@ -115,7 +115,7 @@ function WithForecast({ report, fc }: { report: Report; fc: Forecast }) {
             <div className="num flex gap-3.5 px-3.5 text-[11px] text-ink-muted">
               <span className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-3.5 bg-ink" />Sold</span>
               <span className="flex items-center gap-1.5"><span aria-hidden className="w-3.5 border-t-2 border-dashed border-awning" />Forecast</span>
-              <span className="flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-[rgba(79,163,131,0.2)]" />Likely range</span>
+              <span className="flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-awning/20" />Likely range</span>
             </div>
             <SalesChart fc={fc} />
           </Panel>

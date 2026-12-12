@@ -2,7 +2,7 @@
 
 Screens and design system for Proof. Everything here is reference for building the app. Nothing in this folder is part of the Vite build.
 
-Design canvas (live, editable): https://claude.ai/artifact/WsTgz8hbKoixeNN3EC7Efd
+Design canvas (live, editable): https://claude.ai/artifact/MfRGmwewp3npuiMYSWUp7Q
 
 ## Folders
 
@@ -34,6 +34,13 @@ All numbers in the screens are sample data.
 - Bake more: mustard, text `#F2C46D`. Bake less, forecast and done: green lightened to `#4FA383`, text `#7CCBA9`.
 - Primary buttons and the active tab are steamed milk with espresso text.
 - The logo uses light dough and a steamed-milk pan.
+
+**Light mode: Flour & Awning.** It follows the phone's light or dark setting, and the moon/sun button in the sidebar or phone header overrides it (saved per device). Same token names, other values (`:root[data-theme="light"]` in `src/index.css`):
+- Page flour white `#F4F4F1` with white cards and hairline borders.
+- Text roast brown `#1E1712`, muted `#6A5D51`.
+- Awning green at full strength `#1F5C4A` for forecast, bake less and done; text `#17493B`.
+- Mustard stays the bake-more fill; its text is `#7A5200`.
+- Primary buttons and the current tab are roast brown with white text. The logo uses mustard dough and an espresso pan.
 
 The light-version rules below still describe the comps.
 

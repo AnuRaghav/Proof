@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const axis = { fontFamily: "DM Mono, monospace", fontSize: 10, fill: "var(--text-muted)" };
 const tip = {
-  contentStyle: { background: "#2A1A12", border: "1px solid rgba(241,230,212,.14)", color: "var(--ink)", borderRadius: 10, fontFamily: "DM Sans", fontSize: 13 },
+  contentStyle: { background: "var(--popover)", border: "1px solid var(--line-strong)", color: "var(--ink)", borderRadius: 10, fontFamily: "DM Sans", fontSize: 13 },
   labelStyle: { color: "var(--ink)", fontWeight: 600 }, itemStyle: { color: "var(--ink)" },
 };
 
@@ -27,7 +27,7 @@ export function SalesChart({ fc }: { fc: Forecast }) {
           <ReferenceLine y={g.usual} stroke="var(--ink)" strokeOpacity={0.4} strokeDasharray="4 4" label={{ value: `usual ${dayLabel(fc.date)} ${g.usual}`, position: "insideTopRight", ...axis }} />
           <Area dataKey="range" stroke="none" fill="var(--awning)" fillOpacity={0.15} isAnimationActive={false} />
           <Area dataKey="sold" stroke="var(--ink)" strokeWidth={2} fill="var(--ink)" fillOpacity={0.06} dot={false} isAnimationActive={false} />
-          <Line dataKey="forecast" stroke="var(--awning)" strokeWidth={2} strokeDasharray="5 4" dot={(p) => (p.index === data.length - 1 ? <circle key="f" cx={p.cx} cy={p.cy} r={4.5} fill="var(--awning)" stroke="rgba(79,163,131,.25)" strokeWidth={9} /> : <g key={p.index} />)} isAnimationActive={false} />
+          <Line dataKey="forecast" stroke="var(--awning)" strokeWidth={2} strokeDasharray="5 4" dot={(p) => (p.index === data.length - 1 ? <circle key="f" cx={p.cx} cy={p.cy} r={4.5} fill="var(--awning)" stroke="color-mix(in srgb, var(--awning) 30%, transparent)" strokeWidth={9} /> : <g key={p.index} />)} isAnimationActive={false} />
           <Tooltip {...tip} labelFormatter={(d) => dateLabel(String(d))} formatter={(v, name) => [Array.isArray(v) ? `${v[0]}–${v[1]} ${g.unit}` : `${v} ${g.unit}`, name === "range" ? "Likely range" : name === "sold" ? "Sold" : "Forecast"]} />
         </ComposedChart>
       </ResponsiveContainer>
@@ -112,7 +112,7 @@ export function Waterfall({ fc }: { fc: Forecast }) {
   const sentence = [`Usual ${g.usual} ${g.unit}`, ...steps.map((s) => `${s.amount >= 0 ? "plus" : "minus"} ${Math.abs(s.amount).toFixed(1)} for ${s.label}`), `equals ${g.total}`].join(", ");
   return (
     <div role="img" aria-label={sentence} className="pt-0.5">
-      {row(`Usual ${fc.weekday}`, 0, g.usual, "rgba(241,230,212,.3)", String(g.usual), "text-foreground")}
+      {row(`Usual ${fc.weekday}`, 0, g.usual, "color-mix(in srgb, var(--ink) 30%, transparent)", String(g.usual), "text-foreground")}
       {positions.map((p) =>
         row(p.label, p.from, p.to, p.amount >= 0 ? "var(--mustard)" : "var(--awning)", `${p.amount >= 0 ? "+" : "−"}${Math.abs(p.amount).toFixed(1)}`, p.amount >= 0 ? "text-up" : "text-down"),
       )}
@@ -123,7 +123,7 @@ export function Waterfall({ fc }: { fc: Forecast }) {
 
 // Phone: one bar made of the usual amount and each signal.
 export function SignalBar({ fc }: { fc: Forecast }) {
-  const parts = [{ label: "Usual", size: 100, color: "rgba(241,230,212,.3)" }, ...fc.effects.map((e, i) => ({
+  const parts = [{ label: "Usual", size: 100, color: "color-mix(in srgb, var(--ink) 30%, transparent)" }, ...fc.effects.map((e, i) => ({
     label: e.label,
     size: Math.abs(e.pct),
     color: e.pct >= 0 ? (i % 2 ? "#EDC56B" : "var(--mustard)") : "var(--awning)",
