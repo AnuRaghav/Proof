@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { signed, tone } from "@/lib/format";
+import { PhoneHeader } from "@/components/Shell";
 
 export function Panel({ className, children, as: As = "section", ...rest }: { className?: string; children: ReactNode; as?: "section" | "div" } & React.HTMLAttributes<HTMLElement>) {
   return (
@@ -81,7 +82,47 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry: () =
 export function SandboxTag() {
   return (
     <span className="num inline-flex items-center rounded-[6px] bg-neutral-bg px-2 py-0.5 text-[10.5px] tracking-[0.06em] uppercase">
-      Sandbox register
+      Sandbox
+    </span>
+  );
+}
+
+/** Page frame every screen uses: phone header, title, optional line under it. */
+export function Page({ title, about, action, children }: { title: string; about?: ReactNode; action?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-4 px-3.5 pt-3.5 md:px-5 md:pt-5">
+      <PhoneHeader />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="display m-0 text-[32px] leading-[1.1] font-normal md:text-[38px]">{title}</h1>
+          {about && <p className="m-0 max-w-[60ch] text-sm text-ink-muted">{about}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Loading, error and "no data" handling for a useData result, so screens only render the data. */
+export function Loaded<T>({ state, children }: { state: { data?: T; error?: string; loading: boolean; reload: () => void }; children: (data: T) => ReactNode }) {
+  if (state.error) return <ErrorNote message={state.error} onRetry={state.reload} />;
+  if (state.data === undefined) return <Panel><LoadingRows /></Panel>;
+  return <>{children(state.data)}</>;
+}
+
+/** Small status pill. "needs" = mustard (new, needs you, money); "done" = awning green (matched, sent, paid). */
+export function Pill({ tone = "neutral", children }: { tone?: "needs" | "done" | "neutral"; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "num inline-flex items-center rounded-[6px] px-2 py-0.5 text-[10.5px] tracking-[0.06em] uppercase",
+        tone === "needs" && "bg-up-bg text-up",
+        tone === "done" && "bg-down-bg text-down",
+        tone === "neutral" && "bg-neutral-bg text-ink-muted",
+      )}
+    >
+      {children}
     </span>
   );
 }

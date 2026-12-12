@@ -1,0 +1,172 @@
+// Typed reads and writes over Netlify Blobs, with zod schemas for every model type.
+// Server only: imports @netlify/blobs. The browser imports types from model.mts instead.
+// Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
+import { getStore } from "@netlify/blobs";
+import { z } from "zod";
+import type { Business, CateringRequest, Draft, Match, MenuItem, Order, Outcome } from "./model.mts";
+
+const id = z.string().min(1);
+const when = z.string().refine((s) => !Number.isNaN(Date.parse(s)), "Not a date-time");
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+const cents = z.number().int().nonnegative();
+
+export const SourceKindSchema = z.enum(["social_post", "social_story", "forum", "web", "yelp", "direct"]);
+
+export const MenuItemSchema = z.object({
+  id,
+  name: z.string().min(1),
+  priceCents: cents,
+  serves: z.number().int().positive(),
+  noticeHours: z.number().nonnegative(),
+  diets: z.array(z.string()),
+});
+
+export const BusinessSchema = z.object({
+  id,
+  name: z.string().min(1),
+  cuisines: z.array(z.string()),
+  location: z.object({ lat: z.number(), lng: z.number(), label: z.string() }),
+  deliveryRadiusMiles: z.number().nonnegative(),
+  menu: z.array(MenuItemSchema),
+  minOrderCents: cents,
+  minNoticeHours: z.number().nonnegative(),
+  blockedDates: z.array(date),
+  whopCompanyId: z.string().optional(),
+  ownerPhone: z.string().optional(),
+  sandbox: z.boolean(),
+});
+
+const lineItems = z.array(z.object({ menuItemId: id, quantity: z.number().int().positive() }));
+
+export const DraftSchema = z.object({
+  id: id.optional(),
+  message: z.string(),
+  items: lineItems,
+  totalCents: cents,
+  paymentUrl: z.string().optional(),
+  status: z.enum(["drafted", "approved", "sent", "declined"]),
+  approvedBy: z.enum(["app", "text"]).optional(),
+  decidedAt: when.optional(),
+});
+
+export const MatchSchema = z.object({
+  businessId: id,
+  score: z.number().min(0).max(1),
+  reasons: z.array(z.string()),
+  warnings: z.array(z.string()).optional(),
+  draft: DraftSchema.optional(),
+});
+
+export const CateringRequestSchema = z.object({
+  id,
+  source: SourceKindSchema,
+  url: z.string(),
+  postedAt: when,
+  foundAt: when,
+  text: z.string(),
+  wants: z.object({
+    food: z.string().optional(),
+    headcount: z.number().int().positive().optional(),
+    eventAt: when.optional(),
+    place: z.string().optional(),
+    diets: z.array(z.string()),
+    budgetCents: cents.optional(),
+  }),
+  score: z.number().min(0).max(1),
+  status: z.enum(["found", "matched", "skipped", "expired"]),
+  matches: z.array(MatchSchema),
+  sandbox: z.boolean().optional(),
+});
+
+export const OrderSchema = z.object({
+  id,
+  requestId: id,
+  businessId: id,
+  items: lineItems,
+  totalCents: cents,
+  eventAt: when,
+  fulfilment: z.enum(["pickup", "delivery"]),
+  whopPaymentId: z.string(),
+  status: z.enum(["paid", "ready", "done", "refunded"]),
+  source: SourceKindSchema,
+  paidAt: when.optional(),
+  sandbox: z.boolean().optional(),
+});
+
+export const OutcomeSchema = z.object({
+  id,
+  requestId: id,
+  businessId: id,
+  source: SourceKindSchema,
+  result: z.enum(["paid", "declined", "expired", "no_reply"]),
+  totalCents: cents.optional(),
+  at: when,
+  sandbox: z.boolean().optional(),
+});
+
+/** Setup edits: any Business field except id and sandbox. */
+export const BusinessUpdateSchema = BusinessSchema.omit({ id: true, sandbox: true }).partial().strict();
+
+// Fails to compile if a schema and its model type drift apart.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const sameTypes: [
+  Same<z.infer<typeof MenuItemSchema>, MenuItem>,
+  Same<z.infer<typeof BusinessSchema>, Business>,
+  Same<z.infer<typeof DraftSchema>, Draft>,
+  Same<z.infer<typeof MatchSchema>, Match>,
+  Same<z.infer<typeof CateringRequestSchema>, CateringRequest>,
+  Same<z.infer<typeof OrderSchema>, Order>,
+  Same<z.infer<typeof OutcomeSchema>, Outcome>,
+] = [true, true, true, true, true, true, true];
+void sameTypes;
+
+const schemas = {
+  businesses: BusinessSchema,
+  requests: CateringRequestSchema,
+  orders: OrderSchema,
+  outcomes: OutcomeSchema,
+};
+
+export type StoreName = keyof typeof schemas;
+export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome };
+
+const blobs = (name: StoreName) => getStore({ name, consistency: "strong" });
+
+/** One item by id, or null if there is none. Throws if what is stored doesn't fit the schema. */
+export async function getItem<N extends StoreName>(name: N, id: string): Promise<StoredType[N] | null> {
+  const raw = await blobs(name).get(id, { type: "json" });
+  return raw == null ? null : (schemas[name].parse(raw) as StoredType[N]);
+}
+
+/** Every item in a store. Fine for demo-sized stores; add paging before real volume. */
+export async function listItems<N extends StoreName>(name: N): Promise<StoredType[N][]> {
+  const { blobs: entries } = await blobs(name).list();
+  const items: (StoredType[N] | null)[] = await Promise.all(entries.map((entry) => getItem(name, entry.key)));
+  return items.filter((item) => item !== null) as StoredType[N][];
+}
+
+/** Validates, then saves under item.id. */
+export async function putItem<N extends StoreName>(name: N, item: StoredType[N]): Promise<StoredType[N]> {
+  const valid = schemas[name].parse(item) as StoredType[N];
+  await blobs(name).setJSON(valid.id, valid);
+  return valid;
+}
+
+export async function deleteItem(name: StoreName, id: string) {
+  await blobs(name).delete(id);
+}
+
+/** Removes everything in a store (used by re-seeding). */
+export async function clearStore(name: StoreName) {
+  const { blobs: entries } = await blobs(name).list();
+  await Promise.all(entries.map((entry) => blobs(name).delete(entry.key)));
+}
+
+/** The request holding the draft with this id, and the match it sits in. */
+export async function findDraft(draftId: string): Promise<{ request: CateringRequest; match: Match & { draft: Draft } } | null> {
+  for (const request of await listItems("requests")) {
+    const match = request.matches.find((m) => m.draft?.id === draftId);
+    if (match?.draft) return { request, match: match as Match & { draft: Draft } };
+  }
+  return null;
+}

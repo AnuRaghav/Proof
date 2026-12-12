@@ -1,0 +1,62 @@
+// One typed client function per API endpoint. Types come from netlify/lib/model.mts.
+// Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
+import { useCallback, useEffect, useState } from "react";
+import type {
+  Business,
+  BusinessList,
+  CheckoutView,
+  Decision,
+  OrdersResponse,
+  RequestForBusiness,
+  RequestsResponse,
+  SourcesResponse,
+} from "../../netlify/lib/model.mts";
+
+export type * from "../../netlify/lib/model.mts";
+
+/** Setup edits: any Business field except id and sandbox (matches BusinessUpdateSchema in store.mts). */
+export type BusinessUpdate = Partial<Omit<Business, "id" | "sandbox">>;
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, init);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? `The server answered ${res.status}. Try again in a moment.`);
+  return body as T;
+}
+
+const post = <T,>(path: string, body: unknown) =>
+  request<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+const q = encodeURIComponent;
+
+export const api = {
+  /** Every business, for the switcher. */
+  businesses: () => request<BusinessList>("/api/business"),
+  business: (id: string) => request<Business>(`/api/business?id=${q(id)}`),
+  updateBusiness: (id: string, update: BusinessUpdate) => post<Business>(`/api/business?id=${q(id)}`, update),
+  /** Requests matched to a business, newest first, each with that business's draft. */
+  requests: (businessId: string) => request<RequestsResponse>(`/api/requests?business=${q(businessId)}`),
+  /** Approve, edit, decline, or mark a draft sent. */
+  decide: (decision: Decision) => post<RequestForBusiness>("/api/decide", decision),
+  orders: (businessId: string) => request<OrdersResponse>(`/api/orders?business=${q(businessId)}`),
+  /** Per-source counts over the last 30 days, and recent finds (Sources and Earnings). */
+  sources: (businessId: string) => request<SourcesResponse>(`/api/sources?business=${q(businessId)}`),
+  /** The public order page's data. Only approved or sent drafts. */
+  checkout: (draftId: string) => request<CheckoutView>(`/api/checkout?draft=${q(draftId)}`),
+  /** Wipes and rewrites the sandbox data (demo reset). */
+  reseed: () => post<{ reseeded: true }>("/api/seed", {}),
+};
+
+/** Loads on mount and whenever `load` changes; wrap `load` in useCallback. */
+export function useData<T>(load: () => Promise<T>) {
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  const reload = useCallback(() => {
+    setState((s) => ({ ...s, loading: true, error: undefined }));
+    load().then(
+      (data) => setState({ data, loading: false }),
+      (e: Error) => setState((s) => ({ ...s, error: e.message, loading: false })),
+    );
+  }, [load]);
+  useEffect(reload, [reload]);
+  return { ...state, reload };
+}

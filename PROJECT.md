@@ -155,8 +155,9 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 
 ## Built today
 
-- The app shell: navigation for the pages above, light and dark themes, an empty page per route.
+- The app shell: navigation for the pages above, light and dark themes, and a business switcher (no sign-in yet).
 - The data model (`netlify/lib/model.mts`).
+- **Phase 0 foundation** (see `docs/handoff/phase-0.md`): Blobs storage with zod schemas, sandbox seed data (two businesses, 41 requests, 3 orders) with `POST /api/seed` to reset it, every planned Netlify function and lib file as a working stub, the API client, a basic version of every page and the public order page (`#/o/<draftId>`), and tests. Approving a draft in the app creates a sandbox order link. Finding requests with String, real matching, Whop payments and alerts are not built yet.
 - Installable on a phone.
 - Live at https://proof-forcaster.netlify.app.
 

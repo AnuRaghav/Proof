@@ -65,6 +65,8 @@ export type CateringRequest = {
   score: number;
   status: "found" | "matched" | "skipped" | "expired";
   matches: Match[];
+  /** Made-up demo data; the app labels it "Sandbox". */
+  sandbox?: boolean;
 };
 
 /** One business that could fill a request, with the reasons it matched. */
@@ -72,11 +74,15 @@ export type Match = {
   businessId: Id;
   score: number;
   reasons: string[]; // "makes sushi", "1.2 mi away", "free on Dec 19", ...
+  /** What the business may not be able to meet: "no gluten-free cake on the menu". */
+  warnings?: string[];
   draft?: Draft;
 };
 
 /** The reply Proof writes for a business. Nothing is sent until the owner approves. */
 export type Draft = {
+  /** Used in the public order page link, #/o/<id>. */
+  id?: Id;
   message: string;
   items: { menuItemId: Id; quantity: number }[];
   totalCents: number;
@@ -99,4 +105,81 @@ export type Order = {
   whopPaymentId: string;
   status: "paid" | "ready" | "done" | "refunded";
   source: SourceKind;
+  /** When Whop reported the payment. */
+  paidAt?: When;
+  sandbox?: boolean;
+};
+
+/** What became of one business's match, kept so the agents learn. Stored under outcomes/{id}. */
+export type Outcome = {
+  id: Id;
+  requestId: Id;
+  businessId: Id;
+  source: SourceKind;
+  result: "paid" | "declined" | "expired" | "no_reply";
+  totalCents?: number;
+  at: When;
+  sandbox?: boolean;
+};
+
+/** A public post as String returns it, before extract.mts decides whether it is a catering request. */
+export type RawPost = {
+  source: SourceKind;
+  url: string;
+  postedAt: When;
+  text: string;
+};
+
+// ---- API responses (shared by netlify/functions and src/lib/api.ts) ----
+
+/** GET /api/business: every business, for the switcher. GET /api/business?id= returns one Business. */
+export type BusinessList = { businesses: Pick<Business, "id" | "name" | "cuisines" | "sandbox">[] };
+
+/** One request as one business sees it: the request, without other businesses' matches, and its own match. */
+export type RequestForBusiness = { request: Omit<CateringRequest, "matches">; match: Match };
+
+/** GET /api/requests?business= */
+export type RequestsResponse = { requests: RequestForBusiness[] };
+
+/** POST /api/decide body. "sent" is the owner confirming they posted the reply. */
+export type Decision = {
+  requestId: Id;
+  businessId: Id;
+  action: "approve" | "edit" | "decline" | "sent";
+  /** New reply text, for "edit". */
+  message?: string;
+};
+
+/** GET /api/orders?business= */
+export type OrdersResponse = { orders: Order[] };
+
+/** Counts for one source, or for all of them, over the last 30 days. */
+export type SourceStats = {
+  found: number;
+  /** Requests matched to this business. */
+  matched: number;
+  /** Replies this business sent. */
+  replied: number;
+  /** Orders this business won, and their revenue. */
+  won: number;
+  revenueCents: number;
+};
+
+/** GET /api/sources?business= (Sources and Earnings). */
+export type SourcesResponse = {
+  windowDays: number;
+  sources: ({ kind: SourceKind; label: string; on: boolean; foundThisWeek: number } & SourceStats)[];
+  total: SourceStats;
+  /** Most recent finds across all businesses, newest first. matchedBusinesses are names. */
+  recent: { request: Omit<CateringRequest, "matches">; matchedBusinesses: string[] }[];
+  sandbox: boolean;
+};
+
+/** GET /api/checkout?draft= (the public order page). Only what a buyer may see. */
+export type CheckoutView = {
+  draftId: Id;
+  business: Pick<Business, "id" | "name" | "location" | "deliveryRadiusMiles" | "minOrderCents" | "menu" | "sandbox">;
+  request: { eventAt?: When; headcount?: number; place?: string };
+  draft: Pick<Draft, "items" | "totalCents" | "status" | "paymentUrl">;
+  sandbox: boolean;
 };

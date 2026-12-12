@@ -23,15 +23,16 @@ Rules that apply to every task (from `PRODUCT.md` and `CLAUDE.md`):
 
 ## 0. Foundation — Zach (first; everyone waits on this)
 
-Branch `phase-0-foundation`, prompt "Phase 0" in `BUILD_PLAN.md`.
+Prompt "Phase 0" in `BUILD_PLAN.md`. Done on `main` directly (no branch); see `docs/handoff/phase-0.md`.
 
-- [ ] Add back `@netlify/blobs`, `@netlify/functions`, `zod` and a `test` script.
-- [ ] `netlify/lib/store.mts`: Blobs helpers and zod schemas for the model.
-- [ ] `netlify/lib/seed.mts`: sandbox data from the design brief (Union Square demo bakery, a sushi shop, the three demo requests, past orders).
-- [ ] Every function and lib file from the ownership table, as a working stub with its final signature and sandbox behaviour.
-- [ ] `src/lib/api.ts` client; a basic version of every page; public order page at `#/o/<draftId>`.
-- [ ] One passing example test per track.
-- [ ] `docs/handoff/phase-0.md`; merge to `main` and tell the team.
+- [x] Add back `@netlify/blobs`, `@netlify/functions`, `zod` and a `test` script.
+- [x] `netlify/lib/store.mts`: Blobs helpers and zod schemas for the model.
+- [x] `netlify/lib/seed.mts`: sandbox data from the design brief (Union Square demo bakery, a sushi shop, the three demo requests, past orders).
+- [x] Every function and lib file from the ownership table, as a working stub with its final signature and sandbox behaviour.
+- [x] `src/lib/api.ts` client; a basic version of every page; public order page at `#/o/<draftId>`.
+- [x] One passing example test per track.
+- [x] `docs/handoff/phase-0.md`, on `main`.
+- [ ] Tell the team it's on `main`.
 - [ ] **Zach and Evan, while waiting:** read `PROJECT.md`, the design brief and `BUILD_PLAN.md`, and start the research in sections 4 and 5.
 
 ## 1. Finding requests with String (Track A) — Anu

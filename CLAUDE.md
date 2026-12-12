@@ -10,6 +10,7 @@ Proof connects food businesses with people who want catering. String agents find
 
 - `pnpm dev`: run the app
 - `pnpm typecheck`
+- `pnpm test`
 - `pnpm build`
 
 ## Conventions
