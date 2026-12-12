@@ -1,69 +1,103 @@
 # Tasks
 
-Demo: **Sunday 13 December, 8:00am**. Drawn from `PRODUCT.md` and `PROJECT.md`.
+Demo: **Sunday 13 December, 8:00am**. Drawn from `BUILD_PLAN.md`, `PROJECT.md` and `PRODUCT.md`. Each phase and track has a ready-to-paste Claude Code prompt in `BUILD_PLAN.md`.
 
 **Owners (proposed split, change freely):**
-- **Anu:** backend and texts (`netlify/`). Anu wrote the code so far, so takes the forecast and Twilio work.
-- **Zach:** app screens (`src/`): catering menu, order page, dashboard.
-- **Evan:** channels, open questions and the demo script.
+- **Anu:** Phase 0 foundation, then Track A, finding requests with String (`netlify/`). Anu wrote the code so far and used String before.
+- **Zach:** Track C, businesses and payments: Setup, catering menu, public order page, Whop checkout and Orders.
+- **Evan:** Track B, matching and approval: matching rules, reply drafts and the Requests home screen. Also open questions and the demo script.
 
-Rules that apply to every task (from `PRODUCT.md`): every number shows where it came from; sandbox data is always labelled sandbox; no invented accuracy, revenue or waste figures; 44px tap targets, WCAG AA contrast.
+Rules that apply to every task (from `PRODUCT.md` and `CLAUDE.md`):
+- Every request shows where it was found and why it matched.
+- Nothing is sent to a buyer without the owner's approval.
+- Sandbox data is always labelled sandbox.
+- No invented match rates, revenue or testimonials.
+- 44px tap targets, WCAG AA contrast.
+
+**How we work:**
+- Own only your track's files (the "Who owns what" table in `BUILD_PLAN.md`).
+- Shared files (`model.mts`, `store.mts`, `seed.mts`, `src/lib/api.ts`, `App.tsx`) may only gain additions.
+- End every session with a handoff note in `docs/handoff/<track>.md` and update `PROJECT.md` → "Built today".
 
 ---
 
-## 1. Spare capacity per day — Anu
+## 0. Foundation — Anu (first; everyone waits on this)
 
-- [ ] Add a shop-set maximum per product to the shop settings (`netlify/lib/shop.mts`, `schema.mts`, `GET|POST /api/shop`).
-- [ ] Work out spare capacity per product for tomorrow: maximum minus forecast (`netlify/lib/forecast.mts` or a new `capacity.mts`). Code does the arithmetic.
-- [ ] Save it with the nightly sheet and return it from `GET /api/report`.
-- [ ] Tests in `test/` for the capacity arithmetic.
-- [ ] **Zach:** add the maximum-per-product field to Shop setup (`src/screens/Setup.tsx`) and show spare capacity on Tomorrow, with where the number came from.
+Branch `phase-0-foundation`, prompt "Phase 0" in `BUILD_PLAN.md`.
 
-## 2. Catering menu and order page — Zach
+- [ ] Add back `@netlify/blobs`, `@netlify/functions`, `zod` and a `test` script.
+- [ ] `netlify/lib/store.mts`: Blobs helpers and zod schemas for the model.
+- [ ] `netlify/lib/seed.mts`: sandbox data from the design brief (Union Square demo bakery, a sushi shop, the three demo requests, past orders).
+- [ ] Every function and lib file from the ownership table, as a working stub with its final signature and sandbox behaviour.
+- [ ] `src/lib/api.ts` client; a basic version of every page; public order page at `#/o/<draftId>`.
+- [ ] One passing example test per track.
+- [ ] `docs/handoff/phase-0.md`; merge to `main` and tell the team.
+- [ ] **Zach and Evan, while waiting:** read `PROJECT.md`, the design brief and `BUILD_PLAN.md`, and start the research in sections 4 and 5.
 
-- [ ] Catering menu in Shop setup: trays such as a dozen bagels with spreads, a pastry box, coffee; price, notice period and how many units of capacity each tray uses.
-- [ ] Public order page: shows only what fits tomorrow's spare capacity; takes name, contact, pickup/delivery time and headcount.
-- [ ] **Anu:** endpoint to save the catering menu and receive order requests (Netlify Blobs).
-- [ ] Payment link on the order page: Whop if it allows food (see Open questions), otherwise a clearly labelled placeholder for the demo.
+## 1. Finding requests with String (Track A) — Anu
 
-## 3. Nightly availability — Anu
+Branch `track-a-finder`, prompt "Track A" in `BUILD_PLAN.md`.
 
-- [ ] Extend the nightly run (`netlify/functions/nightly.mts`) to text the owner what to turn on, e.g. "room for N dozen tomorrow, set ezCater notice to 4h".
-- [ ] Google "available tomorrow" post: build only once API access is approved (not before the demo, see Channel setup).
+- [ ] `string.mts`: search social posts, **stories**, forums (Reddit NYC first) and the web through String (`STRING_API_KEY`). Public content only.
+- [ ] `extract.mts`: drop non-requests; pull out food, headcount, date, place, diets, budget; score 0–1; dedupe by URL. Store post text and link only, no profile data.
+- [ ] `find-requests.mts` (scheduled; stories most often) and `search-background.mts`: save new requests as "found".
+- [ ] `sources.mts` with **Sources** and **Earnings** pages: source cards, recent finds, the found → matched → replied → paid funnel.
+- [ ] Tests in `test/extract.test.mts`.
+- [ ] **Evan:** agree on the request fields matching needs before extraction is finalised.
 
-## 4. Instant quote flow — Anu
+## 2. Matching and approval (Track B) — Evan
 
-- [ ] On an incoming request: check capacity, draft a quote with price, time and payment link.
-- [ ] Text the owner the quote; a "YES" reply (`netlify/functions/sms.mts`) approves it and sends it to the buyer.
-- [ ] Paid or approved orders go onto the bake sheet.
-- [ ] Webhook tests in `test/webhook.test.mts` for the YES path.
+Branch `track-b-match`, prompt "Track B" in `BUILD_PLAN.md`.
 
-## 5. Dashboard view — Zach
+- [ ] `match.mts`: hard checks in code (makes that food, delivery radius, notice, blocked dates, minimum order), ranking, reasons and warnings.
+- [ ] `draft.mts`: a short reply from the business; items, quantities and price come from code.
+- [ ] `match-background.mts`: match "found" requests, save drafts, alert the owner.
+- [ ] `requests.mts` and `decide.mts`: approve / edit / decline. On approve, call `createCheckout` (Zach's `whop.mts`; the stub works until it's done).
+- [ ] **Requests** home screen: source, story countdown, why it matched, warnings, draft, Approve / Edit / Decline, then "Copy reply and open post".
+- [ ] In-app alert count on the Requests tab. Twilio "YES" by text only if time allows.
+- [ ] Tests in `test/match.test.mts`, including the three demo requests.
 
-- [ ] Side-market orders and revenue next to the forecast (Tomorrow and History screens).
-- [ ] Label every sandbox or demo order as sandbox.
+## 3. Businesses and payments (Track C) — Zach
 
-## 6. Channel setup — Evan
+Branch `track-c-business`, prompt "Track C" in `BUILD_PLAN.md`.
 
-- [ ] **Google Business Profile:** submit the API access request now (about 14 days, so it won't be live for the demo).
-- [ ] **Yelp Request a Quote:** check what a catering business needs to sign up.
-- [ ] **ezCater:** confirm current requirements for joining and the reply-time expectation.
-- [ ] **CaterCow and Sharebite:** read the applications; note minimums, notice and delivery rules.
-- [ ] Do not sign up the real shop or accept any terms without the team agreeing first.
+- [ ] `business.mts` with the **Setup** and **Catering menu** pages: what it makes, location and radius, menu, minimum order, notice, blocked dates, connect Whop.
+- [ ] `whop.mts`: `createCheckout` and webhook signature check; sandbox link when there is no key.
+- [ ] `checkout.mts` and the **public order page**: suggested order filled in, editable, pickup or delivery, pay. A "Pay (sandbox)" button for the demo.
+- [ ] `whop-webhook.mts`: on payment, create the order and mark the request paid.
+- [ ] `orders.mts` and the **Orders** page: upcoming orders, calendar, prep sheet ("Bake sheet" for bakeries).
+- [ ] Tests in `test/whop.test.mts`.
+- [ ] **Evan:** tell Zach the Whop answer (section 4) before the real payment step is built.
 
-## 7. Open questions — Evan
+## 4. Open questions — Evan
 
-- [ ] **Volume:** ask real bakeries how often urgent catering requests reach them and how many become orders.
-- [ ] **Fees:** CaterCow's and Sharebite's fees.
-- [ ] **Whop:** does it allow food sales and pickup? Tell Zach before the order page's payment step is built.
-- [ ] **City directory:** how to get onto NYC's production caterer list (Mayor's Office of Media and Entertainment).
+- [ ] **Whop:** does it allow food sales and pickup, and how do payouts reach a business? If not, the fallback is Square.
+- [ ] **String:** what it can reach for stories and other short-lived posts, and its rate limits. Tell Anu.
+- [ ] **Replying:** how a reply reaches the poster on each platform (public reply, DM, or the owner sends it).
+- [ ] **Volume:** how many real catering requests turn up in public NYC posts in a week. Ask real shops how they find catering orders.
 - [ ] **Sponsor:** who "Peri" is and whether the demo should use it.
-- [ ] Write answers back into `PROJECT.md`.
+- [ ] Write answers back into `PROJECT.md` → "Open questions".
 
-## 8. Hackathon demo prep — Evan (with everyone)
+## 5. Other channels — Evan (after the demo)
 
-- [ ] Demo script: the sandbox Union Square bakery, tomorrow's forecast, spare capacity, an urgent "breakfast for 40 tomorrow at 8" request, the quote, the owner's YES text, the order on the bake sheet.
-- [ ] Short pitch: the orders the regular supplier can't take, and knowing the night before how much room each day has. No "first to forecast" or "first marketplace" claims.
-- [ ] **Anu:** run the nightly job on the published deploy so the sheet is filled before 8am; check the Twilio number points to `/api/sms`.
+- [ ] **Yelp Request a Quote:** what a catering business needs to sign up.
+- [ ] **Google Business Profile:** submit the API access request (about 14 days).
+- [ ] **ezCater, CaterCow, Sharebite:** requirements, fees, minimums and notice.
+- [ ] Do not sign up a real shop or accept any terms without the team agreeing first.
+
+## 6. Integration and demo prep — Evan (with everyone)
+
+Prompt "Phase 2" in `BUILD_PLAN.md`, once all three tracks are merged.
+
+- [ ] Run the whole flow:
+  1. String finds a request (a story asking for breakfast catering for 30 next Friday).
+  2. It matches the demo bakery, with reasons.
+  3. The owner approves the draft.
+  4. The checkout link opens the order page.
+  5. Payment (sandbox) goes through.
+  6. The order shows on Orders, Sources and Earnings.
+- [ ] Demo script in `docs/demo.md`, with a re-seed step between runs.
+- [ ] Short pitch: people ask for catering everywhere, and nobody collects those requests. Proof finds them, including stories, and brings them to the right business. No "first marketplace" claims.
+- [ ] **Anu:** run a search on the published deploy before 8am so real finds are on screen; check `STRING_API_KEY` is set in Netlify.
 - [ ] **Zach:** check the app on a phone in light and dark mode.
 - [ ] **Everyone:** full run-through on https://proof-forcaster.netlify.app before the demo.
