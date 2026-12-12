@@ -4,28 +4,18 @@ import { Shell } from "@/components/Shell";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t, dur } from "@/lib/motion";
-import { History } from "@/screens/History";
-import { Menu } from "@/screens/Menu";
-import { SandboxConnect, SetupChecklist, SetupItems, SetupRegister, SetupType } from "@/screens/Setup";
-import { Signals } from "@/screens/Signals";
-import { Tomorrow } from "@/screens/Tomorrow";
+import { Placeholder } from "@/screens/Placeholder";
 
-// Hash routes keep the Netlify functions under /api free of any SPA rewrite.
+// Hash routes keep a future /api free of any SPA rewrite.
 const readRoute = () => window.location.hash.replace(/^#/, "") || "/";
 
-const shellPages: Record<string, () => React.JSX.Element> = {
-  "/": Tomorrow,
-  "/signals": Signals,
-  "/history": History,
-  "/menu": Menu,
-  "/setup": SetupChecklist,
-};
-
-const steps: Record<string, () => React.JSX.Element> = {
-  "/setup/type": SetupType,
-  "/setup/register": SetupRegister,
-  "/setup/register/sandbox": SandboxConnect,
-  "/setup/items": SetupItems,
+const titles: Record<string, string> = {
+  "/": "Tonight",
+  "/requests": "Requests",
+  "/menu": "Catering menu",
+  "/channels": "Channels",
+  "/earnings": "Earnings",
+  "/setup": "Setup",
 };
 
 export function App() {
@@ -41,24 +31,16 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const Step = steps[route];
-  const Page = shellPages[route] ?? Tomorrow;
   const enter = firstPaint.current ? false : { opacity: 0, y: 8 };
 
   return (
     <MotionConfig reducedMotion="user" transition={t.enter()}>
       <TooltipProvider>
-        {Step ? (
+        <Shell route={route} subtitle="Union Sq demo · Bakery">
           <motion.div key={route} initial={enter} animate={{ opacity: 1, y: 0 }} transition={t.enter(dur.medium)}>
-            <Step />
+            <Placeholder title={titles[route] ?? "Tonight"} />
           </motion.div>
-        ) : (
-          <Shell route={route} subtitle="Union Sq demo · Bakery">
-            <motion.div key={route} initial={enter} animate={{ opacity: 1, y: 0 }} transition={t.enter(dur.medium)}>
-              <Page />
-            </motion.div>
-          </Shell>
-        )}
+        </Shell>
         <Toaster position="bottom-center" offset={84} />
       </TooltipProvider>
     </MotionConfig>

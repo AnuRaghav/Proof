@@ -21,11 +21,9 @@ Not "switch your caterer to us": Proof wins the orders a customer's usual suppli
 Kitchen at dawn, phone in hand or a printed sheet. Text message reply from the shop's number. One nightly run at about 8pm New York time.
 
 ## Capabilities and Constraints
-- Live today: nightly signals through String, saved to Netlify Blobs; web page; Twilio text reply.
-- Register: a sandbox register for one demo shop (a Union Square bakery). Square, Toast and Clover are not connected.
-- Signal effects are starting estimates until Proof learns a shop's own effects from its sales.
-- Competitor watching and Google Maps busy-times are not built.
-- Side markets are not built yet: no catering menu, order page, quote flow or channel listings. ezCater and the delivery apps have no open API for small shops, so some steps stay owner-confirmed.
+- Live today: only the app shell (navigation, light and dark themes, empty pages). The earlier forecast, String signals, sandbox register and Twilio text reply were removed for the pivot and stay in git history.
+- To build: spare capacity per day, the catering menu, a public order page, the quote and approval flow, and channel listings. ezCater and the delivery apps have no open API for small shops, so some steps stay owner-confirmed.
+- Register: one sandbox demo shop (a Union Square bakery) when rebuilt; Square, Toast and Clover are not connected.
 - Terminology: "Bake sheet" for bakeries, "Prep sheet" for other shop types.
 
 ## Brand Commitments

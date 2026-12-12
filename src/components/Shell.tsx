@@ -1,5 +1,5 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { ChartHistogramIcon, Location01Icon, Moon02Icon, Notebook01Icon, Store01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { ChartHistogramIcon, InboxIcon, Moon02Icon, Notebook01Icon, Share08Icon, Store01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
@@ -10,11 +10,12 @@ import { cn } from "@/lib/utils";
 type NavItem = { href: string; label: string; short?: string; icon: IconSvgElement; desktopOnly?: boolean };
 
 const nav: NavItem[] = [
-  { href: "/", label: "Tomorrow", short: "Tonight", icon: Moon02Icon },
-  { href: "/signals", label: "Signals", icon: Location01Icon },
-  { href: "/history", label: "History", icon: ChartHistogramIcon },
-  { href: "/menu", label: "Menu", icon: Notebook01Icon, desktopOnly: true },
-  { href: "/setup", label: "Shop setup", short: "Shop", icon: Store01Icon },
+  { href: "/", label: "Tonight", icon: Moon02Icon },
+  { href: "/requests", label: "Requests", icon: InboxIcon },
+  { href: "/menu", label: "Catering menu", icon: Notebook01Icon, desktopOnly: true },
+  { href: "/channels", label: "Channels", icon: Share08Icon },
+  { href: "/earnings", label: "Earnings", icon: ChartHistogramIcon, desktopOnly: true },
+  { href: "/setup", label: "Setup", icon: Store01Icon },
 ];
 
 export function ThemeToggle({ className }: { className?: string }) {
