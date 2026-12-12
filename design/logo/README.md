@@ -23,8 +23,8 @@ import { ProofLogo } from "@/components/ProofLogo";
 
 <ProofLogo size={40} />                                  // idle (default)
 <ProofLogo size={120} state="intro" />                   // splash screen, plays once then idles
-<ProofLogo size={64} state="thinking" title="Loading tomorrow's forecast" />
-<ProofLogo size={64} state="ready" playKey={forecastId} /> // replay whenever the key changes
+<ProofLogo size={64} state="thinking" title="Finding catering requests" />
+<ProofLogo size={64} state="ready" playKey={requestId} />  // replay whenever the key changes
 <ProofLogo size={24} face={false} shine={false} />       // tiny: nav, favicons
 <ProofLogo size={96} colors={{ dough: "#F2C46D" }} />    // lighter dough on dark or brick backgrounds
 <ProofLogo size={32} title={null} />                     // decorative, hidden from screen readers
@@ -38,8 +38,8 @@ Put `ProofLogo.tsx` and `proof-logo.css` in the same folder (for example `compon
 |---|---|---|
 | `intro` | First launch, splash screen, finishing onboarding | Once (1.4s), then idles |
 | `idle` | Default: header, empty states, the hero card | Loops |
-| `thinking` | While a forecast or register sync is loading | Loops |
-| `ready` | The moment tonight's bake sheet is ready | Once (0.8s), then idles |
+| `thinking` | While String is searching or a request is loading | Loops |
+| `ready` | The moment a new request is matched or an order is paid | Once (0.8s), then idles |
 | `static` | Print, exports, places where motion distracts | Never |
 
 All motion stops when the device has "Reduce motion" turned on.

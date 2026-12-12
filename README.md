@@ -1,8 +1,8 @@
 # Proof
 
-Proof sells a bakery's spare capacity in side markets automatically, starting with short-notice catering, so the shop earns extra revenue without anyone looking after it. See `PROJECT.md` for the direction and `design/brief-side-markets.md` for the screens.
+Proof connects food businesses with people who want catering. String agents search the internet, including social media posts and stories, for people asking for catering, match each request to a business that can fill it, and draft a reply for the owner to approve. See `PROJECT.md` for the direction and architecture, and `design/brief-catering-requests.md` for the screens.
 
-The app is being rebuilt for this direction. Right now it is only the shell: navigation (Tonight, Requests, Catering menu, Channels, Earnings, Setup), light and dark themes, and an empty page per route. The earlier bake-forecast features were removed and stay in git history (commit 12928ca and before): nightly signals through String, the forecast, the sandbox register and the Twilio text reply.
+The app is being rebuilt for this direction. Right now it is the shell (navigation for Requests, Orders, Catering menu, Sources, Earnings and Setup, light and dark themes, an empty page per route) and the data model in `netlify/lib/model.mts`. The earlier bake-forecast features were removed and stay in git history (commit 12928ca and before): nightly signals through String, the forecast, the sandbox register and the Twilio text reply.
 
 ## Run
 

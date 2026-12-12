@@ -14,21 +14,25 @@ Design canvas (live, editable): https://claude.ai/artifact/MfRGmwewp3npuiMYSWUp7
 
 ## Screens
 
-| File | Screen |
+The current screens are described in `brief-catering-requests.md` (Requests, Orders, Catering menu, Sources, Earnings, Setup, public order page). They haven't been drawn yet.
+
+The HTML files in `screens/` are from the **earlier version** of Proof (a nightly bake forecast). They are kept for the visual style only; their content no longer matches the product.
+
+| File | Screen (earlier version) |
 |---|---|
-| `screens/phone-tonight-bakery.html` | Phone home: tomorrow's forecast, why, bake sheet (default: bakery) |
-| `screens/phone-tonight-boba.html` | Same screen for a boba shop, to show it isn't bakery-only |
-| `screens/phone-setup-1-shop-type.html` | Setup step 1: what kind of shop |
+| `screens/phone-tonight-bakery.html` | Phone home: tomorrow's forecast, why, bake sheet |
+| `screens/phone-tonight-boba.html` | Same screen for a boba shop |
+| `screens/phone-setup-1-shop-type.html` | Setup step 1: what kind of shop (still relevant) |
 | `screens/phone-setup-2-register.html` | Setup step 2: connect the register |
 | `screens/web-bake-sheet.html` | Web dashboard: stats, charts, bake sheet table, signals |
 | `screens/web-setup.html` | Web setup checklist |
-| `screens/logo.html` | Logo sheet |
+| `screens/logo.html` | Logo sheet (still relevant) |
 
 All numbers in the screens are sample data.
 
 ## Rules
 
-**The app now uses Brownstone Night (dark).** Owners check Proof at 8–9 PM and around 5 AM in a dim kitchen, so the built app sits on an espresso night background. The screens in this folder still show the original light version. The live tokens are in `src/index.css`:
+**The app now uses Brownstone Night (dark).** Owners check Proof on their phone between service, often in a dim kitchen, so the built app defaults to an espresso night background. The screens in this folder still show the original light version. The live tokens are in `src/index.css`:
 - Page `#17100C` with a faint grain; panels are solid `#221711` with a hairline border. No glows, gradients or blur.
 - Text and sales lines: steamed milk `#F1E6D4`; muted text `#BBA88F`.
 - Bake more: mustard, text `#F2C46D`. Bake less, forecast and done: green lightened to `#4FA383`, text `#7CCBA9`.

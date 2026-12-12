@@ -7,36 +7,39 @@
 web
 
 ## Users
-Owners of small NYC food shops, bakeries first. The owner checks tomorrow's sheet on their phone around 8–9pm, then glances at it again around 5am before baking. The web dashboard is for setup and for looking back.
+- **Businesses:** owners of small NYC food businesses of any kind (bakeries, sushi shops, boba shops, restaurants) that take catering orders. They check new requests on their phone a few times a day and approve replies with a tap in the app (by text as a backup). The web dashboard is for setup and for looking back.
+- **Buyers:** people planning food for an event (office managers, party hosts, event planners). They never sign up; they ask wherever they already ask, and receive a reply with an order link.
 
-Near-term audience: hackathon judges watching a live demo of one sandbox shop. The "why" behind every number has to be clear.
+Near-term audience: hackathon judges watching a live demo. Where each request came from, and why it matched a business, has to be clear.
 
 ## Product Purpose
-Proof sells a bakery's spare capacity in side markets automatically, starting with short-notice catering and office breakfast orders, so the shop earns extra revenue without anyone looking after it. Every night it reads the shop's sales and public city signals (weather, permitted street events, subway disruptions, school closings), works out tomorrow's bake and how much room is left, and offers only that room to urgent buyers. The owner approves by text. Success is extra paid orders on days the ovens would otherwise sit partly idle, plus less unsold stock. See PROJECT.md for the full direction.
+Proof connects food businesses with people who want catering. String agents search the internet, including social media posts and stories, forums and the open web, for people asking for catering. Proof works out what each person wants, matches the request to a business that can fill it, and drafts a reply with an offer and an order link. The owner approves before anything is sent. Catering is usually booked about a week ahead, so there is time to find, match, quote and confirm. Success is catering orders won from requests the business would never have seen. See PROJECT.md for the full direction.
 
 ## Positioning
-Not "switch your caterer to us": Proof wins the orders a customer's usual supplier can't take (short notice, wrong place, too big, new office, special diet), and it answers first. The moat is knowing the night before how much each day can still take. Competitors such as Lineup.ai already forecast with weather and events, and ezCater already lists caterers, so the claim is not "first to forecast" or "first marketplace".
+Catering marketplaces such as ezCater wait for buyers to come to them and take a large cut. Proof goes to where people actually ask for food, including posts and stories nobody else collects, and brings those requests to the right business. The moat is reaching those requests (String's agents) and a growing record of which requests turn into orders for which businesses.
 
 ## Operating Context
-Kitchen at dawn, phone in hand or a printed sheet. Text message reply from the shop's number. One nightly run at about 8pm New York time.
+Owner on a phone between service, approving replies with a tap in the app, alerted by push notifications; text through Twilio is a backup. String agents run on a schedule through the day.
 
 ## Capabilities and Constraints
-- Live today: only the app shell (navigation, light and dark themes, empty pages). The earlier forecast, String signals, sandbox register and Twilio text reply were removed for the pivot and stay in git history.
-- To build: spare capacity per day, the catering menu, a public order page, the quote and approval flow, and channel listings. ezCater and the delivery apps have no open API for small shops, so some steps stay owner-confirmed.
-- Register: one sandbox demo shop (a Union Square bakery) when rebuilt; Square, Toast and Clover are not connected.
-- Terminology: "Bake sheet" for bakeries, "Prep sheet" for other shop types.
+- Live today: only the app shell (navigation, light and dark themes, empty pages). The earlier forecast, String signals, sandbox register and Twilio text reply were removed and stay in git history.
+- To build: business profiles, the String request finder, matching, the draft-and-approve reply flow, a public order page and a dashboard of requests and orders.
+- Stories and other short-lived posts are hard to reach; reaching them is the main problem String solves.
+- Spare-capacity forecasting is a possible later feature, not the core.
+- Terminology: "Requests" for catering requests found; "Prep sheet" for a business's orders ("Bake sheet" for bakeries).
 
 ## Brand Commitments
 Name Proof. Rising-dough logo and Brownstone Morning palette in `design/`.
 
 ## Evidence on Hand
-No real shop sales. Sandbox register data must always be labelled as sandbox. No testimonials, accuracy figures or waste-reduction claims exist; do not invent them.
+No real requests found or orders won yet. Demo data must always be labelled as sandbox. No testimonials, match rates or revenue figures exist; do not invent them.
 
 ## Product Principles
 - Every number shows where it came from.
 - Real data or clearly labelled sandbox data, never unlabelled samples.
-- One glance at night, one at dawn: the answer first, detail after.
-- Code does the arithmetic; signals only explain and adjust.
+- Every request shows where it was found and why it matched.
+- The owner approves before anything is sent.
+- The answer first, detail after.
 
 ## Accessibility & Inclusion
 WCAG AA contrast, 44px tap targets, reduced-motion support.

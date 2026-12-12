@@ -1,7 +1,7 @@
 {
   "name": "Proof",
   "short_name": "Proof",
-  "description": "Tomorrow's bake sheet from your sales and the city's signals.",
+  "description": "Catering requests found for your business, ready to approve.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
