@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proof</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { font: 1.25rem/1.5 system-ui; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; }
+      #sheet { white-space: pre-line; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Bake sheet</h1>
+      <p id="sheet" role="status">Loading…</p>
+    </main>
+    <script type="module">
+      const el = document.getElementById("sheet");
+      try {
+        const res = await fetch("/api/forecast");
+        if (!res.ok) throw new Error(res.status);
+        el.textContent = await res.text();
+      } catch {
+        el.textContent = "Could not load the bake sheet. Refresh to try again.";
+      }
+    </script>
+  </body>
+</html>
