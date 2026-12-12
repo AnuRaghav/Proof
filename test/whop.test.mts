@@ -48,7 +48,7 @@ test("the webhook function answers 401 without a valid signature", async () => {
 
 test("orders are priced from the menu and must reach the minimum", () => {
   assert.equal(priceOrder(bakery, draft.items), 29100);
-  assert.equal(priceOrder(bakery, [{ menuItemId: "celebration-cake", quantity: 1 }, { menuItemId: "pastry-box", quantity: 0 }]), 9500);
+  assert.equal(priceOrder(bakery, [{ menuItemId: "rainbow-party-platter", quantity: 1 }, { menuItemId: "doughnut-box", quantity: 0 }]), 9500);
   assert.throws(() => priceOrder(bakery, [{ menuItemId: "coffee-traveler", quantity: 1 }]), /minimum order is \$60/);
   assert.throws(() => priceOrder(bakery, [{ menuItemId: "gone", quantity: 1 }]), /no longer on the menu/);
   assert.throws(() => priceOrder(bakery, []), /at least one item/);
@@ -63,7 +63,7 @@ test("a real checkout sends a one-time price with the order in metadata", async 
     return Response.json({ id: "ch_1", purchase_url: "https://whop.com/checkout/ch_1" });
   }) as typeof fetch;
   try {
-    const items = [{ menuItemId: "bagel-breakfast-12", quantity: 3 }];
+    const items = [{ menuItemId: "bagel-platter-12", quantity: 3 }];
     const url = await startWhopCheckout({ ...bakery, whopCompanyId: "biz_demo" }, 19500, { draftId: "d-demo-breakfast", items, fulfilment: "delivery" });
     assert.equal(url, "https://whop.com/checkout/ch_1");
     assert.equal(sent[0].url, "https://api.whop.com/api/v1/checkout_configurations");
