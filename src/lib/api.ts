@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   Business,
   BusinessList,
+  CheckoutRequest,
+  CheckoutStart,
   CheckoutView,
   Decision,
   OrdersResponse,
@@ -43,6 +45,10 @@ export const api = {
   sources: (businessId: string) => request<SourcesResponse>(`/api/sources?business=${q(businessId)}`),
   /** The public order page's data. Only approved or sent drafts. */
   checkout: (draftId: string) => request<CheckoutView>(`/api/checkout?draft=${q(draftId)}`),
+  /** Start paying: a Whop url to open, or (sandboxPay) the order it created. */
+  startCheckout: (order: CheckoutRequest) => post<CheckoutStart>("/api/checkout", order),
+  /** Create a business; name is required. */
+  createBusiness: (fields: BusinessUpdate & { name: string }) => post<Business>("/api/business", fields),
   /** Wipes and rewrites the sandbox data (demo reset). */
   reseed: () => post<{ reseeded: true }>("/api/seed", {}),
 };

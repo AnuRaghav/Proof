@@ -60,15 +60,15 @@ Branch `track-b-match`, prompt "Track B" in `BUILD_PLAN.md`.
 
 ## 3. Businesses and payments (Track C) — Zach
 
-Branch `track-c-business`, prompt "Track C" in `BUILD_PLAN.md`.
+Prompt "Track C" in `BUILD_PLAN.md`. Done on `main` directly; see `docs/handoff/track-c.md`.
 
-- [ ] `business.mts` with the **Setup** and **Catering menu** pages: what it makes, location and radius, menu, minimum order, notice, blocked dates, connect Whop.
-- [ ] `whop.mts`: `createCheckout` and webhook signature check; sandbox link when there is no key.
-- [ ] `checkout.mts` and the **public order page**: suggested order filled in, editable, pickup or delivery, pay. A "Pay (sandbox)" button for the demo.
-- [ ] `whop-webhook.mts`: on payment, create the order and mark the request paid.
-- [ ] `orders.mts` and the **Orders** page: upcoming orders, calendar, prep sheet ("Bake sheet" for bakeries).
-- [ ] Tests in `test/whop.test.mts`.
-- [ ] **Evan:** tell Zach the Whop answer (section 4) before the real payment step is built.
+- [x] `business.mts` with the **Setup** and **Catering menu** pages: what it makes, location and radius, menu, minimum order, notice, blocked dates, connect Whop.
+- [x] `whop.mts`: `createCheckout` and webhook signature check; sandbox link when there is no key.
+- [x] `checkout.mts` and the **public order page**: suggested order filled in, editable, pickup or delivery, pay. A "Pay (sandbox)" button for the demo.
+- [x] `whop-webhook.mts`: on payment, create the order and mark the request paid.
+- [x] `orders.mts` and the **Orders** page: upcoming orders, calendar, prep sheet ("Bake sheet" for bakeries).
+- [x] Tests in `test/whop.test.mts`.
+- [ ] **Evan:** tell Zach the Whop answer (section 4) before the real payment step is used. Docs don't say whether food/catering is allowed; ask Whop support.
 
 ## 4. Open questions — Evan
 

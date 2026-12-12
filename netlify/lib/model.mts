@@ -182,4 +182,20 @@ export type CheckoutView = {
   request: { eventAt?: When; headcount?: number; place?: string };
   draft: Pick<Draft, "items" | "totalCents" | "status" | "paymentUrl">;
   sandbox: boolean;
+  /** Set once this draft has been paid. */
+  paid?: { orderId: Id; totalCents: number; fulfilment: Order["fulfilment"] };
+  /** False when the business hasn't connected Whop and isn't sandbox: the page can't take payment. */
+  canPay?: boolean;
 };
+
+/** POST /api/checkout body: the buyer's order, with their edited quantities. */
+export type CheckoutRequest = {
+  draftId: Id;
+  items: { menuItemId: Id; quantity: number }[];
+  fulfilment: Order["fulfilment"];
+  /** Sandbox only: pay straight away instead of going to Whop. */
+  sandboxPay?: boolean;
+};
+
+/** POST /api/checkout response: a Whop link to open, or (sandbox pay) the order it created. */
+export type CheckoutStart = { url?: string; orderId?: Id; totalCents: number; sandbox: boolean };

@@ -126,3 +126,17 @@ export function Pill({ tone = "neutral", children }: { tone?: "needs" | "done" |
     </span>
   );
 }
+
+export const inputClass =
+  "min-h-11 w-full rounded-[10px] border border-line bg-surface-2 px-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-ring";
+
+/** A labelled form field with an optional hint. */
+export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <label className={cn("flex flex-col gap-1.5 text-sm", className)}>
+      <span className="font-medium">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-ink-muted">{hint}</span>}
+    </label>
+  );
+}
