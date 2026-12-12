@@ -29,7 +29,7 @@ All numbers in the screens are sample data.
 ## Rules
 
 **The app now uses Brownstone Night (dark).** Owners check Proof at 8–9 PM and around 5 AM in a dim kitchen, so the built app sits on an espresso night background. The screens in this folder still show the original light version. The live tokens are in `src/index.css`:
-- Page `#17100C`; panels are smoked glass (`#2A1A12` at 62%, blurred).
+- Page `#17100C` with a faint grain; panels are solid `#221711` with a hairline border. No glows, gradients or blur.
 - Text and sales lines: steamed milk `#F1E6D4`; muted text `#BBA88F`.
 - Bake more: mustard, text `#F2C46D`. Bake less, forecast and done: green lightened to `#4FA383`, text `#7CCBA9`.
 - Primary buttons and the active tab are steamed milk with espresso text.

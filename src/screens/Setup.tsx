@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { RadioGroup as RadioPrimitive } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Backdrop, ErrorNote, LoadingRows, Panel } from "@/components/parts";
+import { ErrorNote, LoadingRows, Panel } from "@/components/parts";
 import { ProofLogo } from "@/components/ProofLogo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,7 +22,6 @@ const go = (path: string) => (window.location.hash = path);
 function StepScreen({ step, back, children }: { step: number; back: string; children: ReactNode }) {
   return (
     <div className="relative mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pt-3.5 pb-[calc(24px+env(safe-area-inset-bottom))]">
-      <Backdrop strong />
       <header className="flex h-11 items-center justify-between">
         <a href={`#${back}`} aria-label="Back" className="glass -ml-1 flex size-11 items-center justify-center rounded-full text-foreground">
           <HugeiconsIcon icon={ArrowLeft01Icon} className="size-5" />

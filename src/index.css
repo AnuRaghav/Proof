@@ -103,11 +103,11 @@
   --surface-1: rgba(241, 230, 212, 0.04);
   --surface-2: rgba(241, 230, 212, 0.08);
   --surface-3: rgba(241, 230, 212, 0.13);
-  --glass-bg: rgba(42, 26, 18, 0.62);
+  --panel: #221711;          /* solid cards, one step up from the page */
 
   --background: var(--night);
   --foreground: var(--ink);
-  --card: var(--glass-bg);
+  --card: var(--panel);
   --card-foreground: var(--ink);
   --popover: var(--espresso);
   --popover-foreground: var(--ink);
@@ -141,6 +141,9 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* faint paper-bag grain, so the flat espresso doesn't read as a blank screen */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.83 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-attachment: fixed;
     font-size: 14px;
   }
   ::selection {
@@ -157,12 +160,10 @@
 }
 
 @layer components {
+  /* Solid card (kept the "glass" class name the screens use): no blur, no glow behind it. */
   .glass {
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(22px) saturate(160%);
-    backdrop-filter: blur(22px) saturate(160%);
-    border: 1px solid rgba(241, 230, 212, 0.08);
-    box-shadow: inset 0 1px 0 rgba(255, 246, 228, 0.06), 0 10px 30px rgba(0, 0, 0, 0.35);
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
   }
   .label {
     font-family: var(--font-mono);

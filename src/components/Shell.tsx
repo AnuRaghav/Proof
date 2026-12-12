@@ -3,7 +3,6 @@ import { ChartHistogramIcon, Location01Icon, Moon02Icon, Notebook01Icon, Store01
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
-import { Backdrop } from "@/components/parts";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +21,6 @@ const isActive = (route: string, href: string) => (href === "/" ? route === "/" 
 export function Shell({ route, subtitle, children }: { route: string; subtitle: string; children: ReactNode }) {
   return (
     <div className="relative min-h-dvh md:flex">
-      <Backdrop />
       <aside className="glass no-print sticky top-2.5 m-2.5 mr-0 hidden h-[calc(100dvh-20px)] w-[212px] shrink-0 flex-col gap-[18px] rounded-[18px] px-2.5 py-3.5 md:flex">
         <a href="#/" className="flex items-center gap-2 px-1.5 text-foreground no-underline">
           <ProofLogo size={30} title={null} shine={false} />

@@ -6,17 +6,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { signed, tone } from "@/lib/format";
 
-// Soft mustard and green shapes behind the glass panels.
-export function Backdrop({ strong = false }: { strong?: boolean }) {
-  return (
-    <div aria-hidden className="no-print pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div className={cn("absolute -top-72 -right-40 size-[640px] rounded-full bg-mustard blur-[80px]", strong ? "opacity-30" : "opacity-[0.18]")} />
-      <div className={cn("absolute -bottom-60 left-36 size-[460px] rounded-full bg-awning blur-[90px]", strong ? "opacity-30" : "opacity-[0.22]")} />
-      <div className="absolute -top-36 -left-40 size-[360px] rounded-full bg-mustard opacity-[0.08] blur-[80px]" />
-    </div>
-  );
-}
-
 export function Panel({ className, children, as: As = "section", ...rest }: { className?: string; children: ReactNode; as?: "section" | "div" } & React.HTMLAttributes<HTMLElement>) {
   return (
     <As className={cn("glass rounded-[16px] md:rounded-[14px]", className)} {...rest}>
