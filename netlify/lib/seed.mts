@@ -1,4 +1,6 @@
 // Sandbox data from design/brief-catering-requests.md. Every record is marked sandbox.
+// The main business is Sunshine Bagels in Ardsley, NY (our launch shop). Its address and hours are real;
+// its catering menu, prices, rules and every request and order here are placeholders until the owners confirm them.
 // Times are worked out from the moment the seed runs, so the story countdown and "next Friday"
 // are right whenever it is seeded. Re-seed (POST /api/seed) before a demo to reset them.
 //
@@ -8,8 +10,8 @@
 import type { Business, CateringRequest, Draft, Match, Order, Outcome, RawPost, SourceKind } from "./model.mts";
 import { clearStore, listItems, putItem } from "./store.mts";
 
-export const BAKERY_ID = "sandbox-union-sq-bakery";
-export const SUSHI_ID = "sandbox-gramercy-sushi";
+export const BAKERY_ID = "sandbox-sunshine-bagels";
+export const SUSHI_ID = "sandbox-hartsdale-sushi";
 
 const TZ = "America/New_York";
 const HOUR = 3_600_000;
@@ -57,16 +59,17 @@ function businesses(today: string): Business[] {
   return [
     {
       id: BAKERY_ID,
-      name: "Union Square demo bakery",
-      cuisines: ["bakery", "breakfast", "bagels", "pastries", "cakes", "coffee"],
-      location: { lat: 40.7359, lng: -73.9911, label: "Union Square" },
-      deliveryRadiusMiles: 2,
+      name: "Sunshine Bagels",
+      cuisines: ["bagels", "breakfast", "bakery", "doughnuts", "sandwiches", "coffee"],
+      // 717 Saw Mill River Rd, Ardsley, NY 10502. Open Mon–Sat 5:30am–4pm, Sun 6am–3pm.
+      location: { lat: 41.0127, lng: -73.8464, label: "Ardsley" },
+      deliveryRadiusMiles: 5, // placeholder: the shop is pickup-only today; confirm with the owners
       menu: [
-        { id: "bagel-breakfast-12", name: "Bagel breakfast for 12", priceCents: 6500, serves: 12, noticeHours: 48, diets: ["vegetarian"] },
-        { id: "pastry-box", name: "Pastry box (12 pieces)", priceCents: 4800, serves: 12, noticeHours: 48, diets: ["vegetarian"] },
+        { id: "bagel-platter-12", name: "Bagel platter for 12 (a dozen bagels, 2 cream cheeses)", priceCents: 6500, serves: 12, noticeHours: 48, diets: ["vegetarian"] },
+        { id: "doughnut-box", name: "Doughnut box (a dozen)", priceCents: 4800, serves: 12, noticeHours: 48, diets: ["vegetarian"] },
         { id: "coffee-traveler", name: "Coffee traveler", priceCents: 3200, serves: 10, noticeHours: 48, diets: [] },
-        { id: "celebration-cake", name: "Celebration cake", priceCents: 9500, serves: 30, noticeHours: 72, diets: ["vegetarian"] },
-        { id: "big-breakfast-40", name: "Big breakfast for 40", priceCents: 29000, serves: 40, noticeHours: 48, diets: ["vegetarian"] },
+        { id: "rainbow-party-platter", name: "Rainbow bagel party platter", priceCents: 9500, serves: 30, noticeHours: 72, diets: ["vegetarian"] },
+        { id: "brunch-spread-40", name: "Brunch spread for 40 (bagels, spreads, lox, whitefish salad)", priceCents: 29000, serves: 40, noticeHours: 48, diets: [] },
       ],
       minOrderCents: 6000,
       minNoticeHours: 48,
@@ -75,9 +78,9 @@ function businesses(today: string): Business[] {
     },
     {
       id: SUSHI_ID,
-      name: "Gramercy demo sushi",
+      name: "Hartsdale demo sushi",
       cuisines: ["sushi", "japanese"],
-      location: { lat: 40.7377, lng: -73.9848, label: "Gramercy" },
+      location: { lat: 41.0190, lng: -73.7987, label: "Hartsdale" },
       deliveryRadiusMiles: 3,
       menu: [
         { id: "sushi-platter-10", name: "Sushi platter for 10", priceCents: 12000, serves: 10, noticeHours: 48, diets: [] },
@@ -147,20 +150,20 @@ export function buildSeed(at = new Date()) {
     {
       id: "req-demo-breakfast",
       source: "social_story",
-      text: "Planning a team breakfast for ~30 people next Friday near Union Sq, any bakery recs that cater??",
+      text: "Planning a team breakfast for ~30 people next Friday at our Elmsford office, any bagel place nearby that caters??",
       ago: 22 * 60_000,
-      wants: { food: "breakfast catering", headcount: 30, eventAt: nyTime(friday, "08:00"), place: "Union Square", diets: [] },
+      wants: { food: "breakfast catering", headcount: 30, eventAt: nyTime(friday, "08:00"), place: "Elmsford", diets: [] },
       score: 0.86,
       status: "matched",
       matches: [
         {
           businessId: BAKERY_ID,
           score: 0.92,
-          reasons: ["makes breakfast catering", "0.4 mi away", `free ${short(friday)}`],
+          reasons: ["makes bagel platters", "2.6 mi away", `free ${short(friday)}`],
           draft: draft(
             "d-demo-breakfast",
-            `Hi! We're a bakery 0.4 mi from Union Sq and can do breakfast for 30 on ${dayShort(friday)}: 3 bagel breakfasts (3 dozen bagels, 6 spreads) and 3 coffee travelers, $291 delivered by 8am. You can order and pay here:`,
-            [{ menuItemId: "bagel-breakfast-12", quantity: 3 }, { menuItemId: "coffee-traveler", quantity: 3 }],
+            `Hi! Sunshine Bagels in Ardsley here, about 10 minutes from Elmsford. We can do breakfast for 30 on ${dayShort(friday)}: 3 bagel platters (3 dozen bagels, 6 cream cheeses) and 3 coffee travelers, $291, ready from 7am. You can order and pay here:`,
+            [{ menuItemId: "bagel-platter-12", quantity: 3 }, { menuItemId: "coffee-traveler", quantity: 3 }],
             29100,
             "drafted",
           ),
@@ -170,21 +173,21 @@ export function buildSeed(at = new Date()) {
     {
       id: "req-demo-cake",
       source: "forum",
-      text: `Need a birthday cake for 30 on ${short(cakeDay)}, gluten-free if possible.`,
+      text: `Need bagels and spreads for about 30 for a shiva on ${short(cakeDay)} in Dobbs Ferry, gluten-free options if possible.`,
       ago: 3 * HOUR,
-      wants: { food: "birthday cake", headcount: 30, eventAt: nyTime(cakeDay, "15:00"), place: "Gramercy", diets: ["gluten-free"] },
+      wants: { food: "bagel platters", headcount: 30, eventAt: nyTime(cakeDay, "10:00"), place: "Dobbs Ferry", diets: ["gluten-free"] },
       score: 0.74,
       status: "matched",
       matches: [
         {
           businessId: BAKERY_ID,
           score: 0.71,
-          reasons: ["makes cakes", "1.1 mi away"],
-          warnings: ["no gluten-free cake on the menu"],
+          reasons: ["makes bagel platters", "1.9 mi away"],
+          warnings: ["no gluten-free bagels on the menu"],
           draft: draft(
             "d-demo-cake",
-            `Hi! We can make a celebration cake for 30 for ${dayShort(cakeDay)} ($95). We don't have a gluten-free cake on our menu; would a regular cake work, or would you like a custom gluten-free quote?`,
-            [{ menuItemId: "celebration-cake", quantity: 1 }],
+            `Hi, we're so sorry for your loss. Sunshine Bagels in Ardsley can put together a platter for 30 for ${dayShort(cakeDay)}, ready from 7am ($95). We don't have gluten-free bagels on our menu; would regular bagels work, or would you like us to quote something gluten-free?`,
+            [{ menuItemId: "rainbow-party-platter", quantity: 1 }],
             9500,
             "drafted",
           ),
@@ -194,7 +197,7 @@ export function buildSeed(at = new Date()) {
     {
       id: "req-demo-sushi",
       source: "social_post",
-      text: "Who can cater sushi for 20 next Saturday?",
+      text: "Who can cater sushi for 20 next Saturday? Hartsdale/Scarsdale area",
       ago: 1 * HOUR,
       wants: { food: "sushi", headcount: 20, eventAt: nyTime(saturday, "18:00"), diets: [] },
       score: 0.8,
@@ -222,107 +225,107 @@ export function buildSeed(at = new Date()) {
     {
       id: "req-office-40",
       source: "web",
-      text: "New office opening near Union Square, looking for a caterer for a breakfast for 40.",
+      text: "New office opening in White Plains, looking for a caterer for a breakfast for 40.",
       ago: 6 * DAY,
-      wants: { food: "breakfast", headcount: 40, eventAt: nyTime(addDays(today, 3), "08:30"), place: "Union Square", diets: [] },
+      wants: { food: "breakfast", headcount: 40, eventAt: nyTime(addDays(today, 3), "08:30"), place: "White Plains", diets: [] },
       score: 0.9,
       status: "matched",
-      matches: [{ businessId: BAKERY_ID, score: 0.9, reasons: ["makes breakfast catering", "0.3 mi away"], draft: draft("d-office-40", "Hi! We can do breakfast for 40: our big breakfast, $290. Order here:", [{ menuItemId: "big-breakfast-40", quantity: 1 }], 29000, "sent", sentAt(6)) }],
+      matches: [{ businessId: BAKERY_ID, score: 0.9, reasons: ["makes breakfast catering", "4.8 mi away"], draft: draft("d-office-40", "Hi! Sunshine Bagels can do breakfast for 40: our brunch spread, $290. Order here:", [{ menuItemId: "brunch-spread-40", quantity: 1 }], 29000, "sent", sentAt(6)) }],
     },
     {
       id: "req-forum-cake",
       source: "forum",
-      text: "Anyone know a bakery that does a sheet cake for ~30 for a retirement party?",
+      text: "Kid's birthday brunch for ~30 in Irvington, anyone do rainbow bagels?",
       ago: 8 * DAY,
-      wants: { food: "cake", headcount: 30, eventAt: nyTime(addDays(today, 5), "16:00"), place: "Flatiron", diets: [] },
+      wants: { food: "rainbow bagels", headcount: 30, eventAt: nyTime(addDays(today, 5), "10:00"), place: "Irvington", diets: [] },
       score: 0.82,
       status: "matched",
-      matches: [{ businessId: BAKERY_ID, score: 0.85, reasons: ["makes cakes", "0.6 mi away"], draft: draft("d-forum-cake", "Hi! Our celebration cake serves 30, $95. Order here:", [{ menuItemId: "celebration-cake", quantity: 1 }], 9500, "sent", sentAt(8)) }],
+      matches: [{ businessId: BAKERY_ID, score: 0.85, reasons: ["makes rainbow bagels", "3.1 mi away"], draft: draft("d-forum-cake", "Hi! Our rainbow bagel party platter serves 30, $95. Order here:", [{ menuItemId: "rainbow-party-platter", quantity: 1 }], 9500, "sent", sentAt(8)) }],
     },
     {
       id: "req-story-party",
       source: "social_story",
-      text: "Birthday thing at the office this week, need a cake + coffee for like 30, who delivers near Union Sq?",
+      text: "Birthday thing at the office this week, need bagels + coffee for like 30, anywhere near Ardsley?",
       ago: 11 * DAY,
-      wants: { food: "cake and coffee", headcount: 30, eventAt: nyTime(addDays(today, -2), "15:00"), place: "Union Square", diets: [] },
+      wants: { food: "bagels and coffee", headcount: 30, eventAt: nyTime(addDays(today, -2), "09:00"), place: "Ardsley", diets: [] },
       score: 0.84,
       status: "matched",
-      matches: [{ businessId: BAKERY_ID, score: 0.88, reasons: ["makes cakes", "0.2 mi away"], draft: draft("d-story-party", "Hi! A celebration cake for 30 plus a coffee traveler, $127. Order here:", [{ menuItemId: "celebration-cake", quantity: 1 }, { menuItemId: "coffee-traveler", quantity: 1 }], 12700, "sent", sentAt(11)) }],
+      matches: [{ businessId: BAKERY_ID, score: 0.88, reasons: ["makes bagel platters", "0.4 mi away"], draft: draft("d-story-party", "Hi! A rainbow bagel party platter for 30 plus a coffee traveler, $127. Order here:", [{ menuItemId: "rainbow-party-platter", quantity: 1 }, { menuItemId: "coffee-traveler", quantity: 1 }], 12700, "sent", sentAt(11)) }],
     },
     {
       id: "req-yelp-bookclub",
       source: "yelp",
-      text: "Quote request: pastries for 15 at a book club next week.",
+      text: "Quote request: doughnuts for 15 at a book club in Hastings next week.",
       ago: 4 * DAY,
-      wants: { food: "pastries", headcount: 15, eventAt: nyTime(addDays(today, 6), "14:00"), place: "Chelsea", diets: [] },
+      wants: { food: "doughnuts", headcount: 15, eventAt: nyTime(addDays(today, 6), "14:00"), place: "Hastings-on-Hudson", diets: [] },
       score: 0.7,
       status: "matched",
-      matches: [{ businessId: BAKERY_ID, score: 0.76, reasons: ["makes pastries", "1.4 mi away"], draft: draft("d-yelp-bookclub", "Hi! Two pastry boxes (24 pieces) would cover 15 nicely, $96. Order here:", [{ menuItemId: "pastry-box", quantity: 2 }], 9600, "sent", sentAt(4)) }],
+      matches: [{ businessId: BAKERY_ID, score: 0.76, reasons: ["makes doughnuts", "2.4 mi away"], draft: draft("d-yelp-bookclub", "Hi! Two doughnut boxes (24 doughnuts) would cover 15 nicely, $96. Order here:", [{ menuItemId: "doughnut-box", quantity: 2 }], 9600, "sent", sentAt(4)) }],
     },
     {
       id: "req-direct-bagels",
       source: "direct",
-      text: "Hi, could you do bagels for a team of 12 one morning next week?",
+      text: "Hi, could you do bagels for our teachers (12) one morning next week? Ardsley Middle School PTA",
       ago: 2 * DAY,
-      wants: { food: "bagels", headcount: 12, eventAt: nyTime(addDays(today, 5), "09:00"), place: "Union Square", diets: [] },
+      wants: { food: "bagels", headcount: 12, eventAt: nyTime(addDays(today, 5), "07:30"), place: "Ardsley", diets: [] },
       score: 0.88,
       status: "matched",
-      matches: [{ businessId: BAKERY_ID, score: 0.9, reasons: ["makes bagels", "0.1 mi away"], draft: draft("d-direct-bagels", "Hi! Our bagel breakfast for 12, $65. Order here:", [{ menuItemId: "bagel-breakfast-12", quantity: 1 }], 6500, "sent", sentAt(2)) }],
+      matches: [{ businessId: BAKERY_ID, score: 0.9, reasons: ["makes bagels", "0.8 mi away"], draft: draft("d-direct-bagels", "Hi! Our bagel platter for 12, $65, ready from 7am. Order here:", [{ menuItemId: "bagel-platter-12", quantity: 1 }], 6500, "sent", sentAt(2)) }],
     },
     {
       id: "req-post-openhouse",
       source: "social_post",
-      text: "Hosting an open house for 25 next week, looking for coffee and pastries, any recs?",
+      text: "Hosting an open house for 25 in Dobbs Ferry next week, looking for coffee and something sweet, any recs?",
       ago: 5 * DAY,
-      wants: { food: "coffee and pastries", headcount: 25, eventAt: nyTime(addDays(today, 4), "11:00"), place: "Union Square", diets: [] },
+      wants: { food: "coffee and doughnuts", headcount: 25, eventAt: nyTime(addDays(today, 4), "11:00"), place: "Dobbs Ferry", diets: [] },
       score: 0.72,
       status: "matched",
-      matches: [{ businessId: BAKERY_ID, score: 0.8, reasons: ["makes pastries and coffee", "0.5 mi away"], draft: draft("d-post-openhouse", "Hi! Two pastry boxes and three coffee travelers for 25, $192. Order here:", [{ menuItemId: "pastry-box", quantity: 2 }, { menuItemId: "coffee-traveler", quantity: 3 }], 19200, "sent", sentAt(5)) }],
+      matches: [{ businessId: BAKERY_ID, score: 0.8, reasons: ["makes doughnuts and coffee", "1.9 mi away"], draft: draft("d-post-openhouse", "Hi! Two doughnut boxes and three coffee travelers for 25, $192. Order here:", [{ menuItemId: "doughnut-box", quantity: 2 }, { menuItemId: "coffee-traveler", quantity: 3 }], 19200, "sent", sentAt(5)) }],
     },
     {
       id: "req-post-croissants",
       source: "social_post",
-      text: "Need 200 croissants for an event tomorrow morning, who can do it??",
+      text: "Need 200 bagels for a 5K tomorrow morning, who can do it??",
       ago: 9 * DAY,
-      wants: { food: "croissants", headcount: 200, eventAt: iso(now - 8 * DAY), diets: [] },
+      wants: { food: "bagels", headcount: 200, eventAt: iso(now - 8 * DAY), diets: [] },
       score: 0.6,
       status: "matched",
-      matches: [{ businessId: BAKERY_ID, score: 0.4, reasons: ["makes pastries", "0.7 mi away"], warnings: ["less than 48 hours' notice"], draft: draft("d-post-croissants", "Hi! We'd need more notice for 200 croissants, but could do pastry boxes.", [{ menuItemId: "pastry-box", quantity: 2 }], 9600, "declined", sentAt(9)) }],
+      matches: [{ businessId: BAKERY_ID, score: 0.4, reasons: ["makes bagels", "1.2 mi away"], warnings: ["less than 48 hours' notice"], draft: draft("d-post-croissants", "Hi! We'd need more notice for 200 bagels, but could do two doughnut boxes.", [{ menuItemId: "doughnut-box", quantity: 2 }], 9600, "declined", sentAt(9)) }],
     },
   ];
 
   // 31 more requests found this month that went to the sushi shop or to nobody on Proof.
   const others: [SourceKind, number, string, string, number, boolean][] = [
     // source, days ago, text, food, headcount, matched to the sushi shop
-    ["social_story", 0.3, "Sushi for a birthday dinner for 12 next week? Gramercy area", "sushi", 12, true],
+    ["social_story", 0.3, "Sushi for a birthday dinner for 12 next week? Hartsdale area", "sushi", 12, true],
     ["forum", 0.8, "Looking for someone to cater tacos for 50 at a block party", "tacos", 50, false],
     ["social_post", 1.2, "Who does dumplings for a office lunch of 30?", "dumplings", 30, false],
     ["web", 1.5, "Event listing: networking night for 80, catering needed", "finger food", 80, false],
-    ["social_story", 1.7, "anyone know a good place for a sushi platter for 10 delivered to Murray Hill", "sushi", 10, true],
+    ["social_story", 1.7, "anyone know a good place for a sushi platter for 10 delivered to Scarsdale", "sushi", 10, true],
     ["yelp", 2.1, "Quote request: Indian food for 40, dinner next week", "indian", 40, false],
     ["social_post", 2.4, "Need pizza for 60 kids at a school event", "pizza", 60, false],
     ["forum", 2.9, "Vegan catering for a 20-person workshop?", "vegan lunch", 20, false],
     ["social_story", 3.1, "Sushi night for the team (15 ppl) next week, recs?", "sushi", 15, true],
-    ["direct", 3.4, "Can anyone do BBQ for 35 in Brooklyn?", "bbq", 35, false],
+    ["direct", 3.4, "Can anyone do BBQ for 35 in Yonkers?", "bbq", 35, false],
     ["web", 3.8, "New coworking space opening, wants a lunch caterer for 100", "lunch", 100, false],
-    ["social_post", 4.2, "Mediterranean platters for 25, Midtown, next week", "mediterranean", 25, false],
-    ["forum", 4.6, "Who caters kosher lunch for 30 in the East Village?", "kosher lunch", 30, false],
+    ["social_post", 4.2, "Mediterranean platters for 25, White Plains, next week", "mediterranean", 25, false],
+    ["forum", 4.6, "Who caters kosher lunch for 30 in New Rochelle?", "kosher lunch", 30, false],
     ["social_story", 4.9, "help, need a poke/sushi spread for 20 next week", "sushi", 20, true],
     ["yelp", 5.3, "Quote request: sandwich platters for 18", "sandwiches", 18, false],
     ["social_post", 5.8, "Ramen bar for a wedding after-party, 70 guests?", "ramen", 70, false],
-    ["web", 6.1, "Conference for 150 needs a breakfast vendor in Queens", "breakfast", 150, false],
+    ["web", 6.1, "Conference for 150 needs a breakfast vendor in Tarrytown", "breakfast", 150, false],
     ["forum", 6.5, "Salad bar catering for 40, healthy office lunch", "salads", 40, false],
-    ["social_story", 6.9, "veggie sushi for 10 next week? Union sq-ish", "sushi", 10, true],
+    ["social_story", 6.9, "veggie sushi for 10 next week? Ardsley-ish", "sushi", 10, true],
     ["social_post", 7.3, "Halal catering for 45 for an Eid party", "halal", 45, false],
     ["direct", 7.7, "Taco truck for a 30-person rooftop party?", "tacos", 30, false],
-    ["forum", 8.1, "Thai food for 25 next week, Astoria", "thai", 25, false],
+    ["forum", 8.1, "Thai food for 25 next week, Tarrytown", "thai", 25, false],
     ["social_post", 8.4, "Sushi catering for 30 for a product launch next week", "sushi", 30, true],
     ["web", 8.8, "Gallery opening for 60 needs passed appetizers", "appetizers", 60, false],
     ["social_story", 9.2, "anyone know who does dim sum for 20 delivered?", "dim sum", 20, false],
     ["yelp", 9.6, "Quote request: Caribbean food for 50", "caribbean", 50, false],
-    ["forum", 10.1, "Japanese bento lunch for 15, Gramercy office", "japanese", 15, true],
+    ["forum", 10.1, "Japanese bento lunch for 15, Hartsdale office", "japanese", 15, true],
     ["social_post", 10.5, "Pasta catering for a 40-person rehearsal dinner", "italian", 40, false],
-    ["social_story", 10.9, "sushi for a 25 person going away party? east side", "sushi", 25, true],
+    ["social_story", 10.9, "sushi for a 25 person going away party? Scarsdale", "sushi", 25, true],
     ["web", 11.3, "Film screening for 90 needs snacks catering", "snacks", 90, false],
     ["direct", 11.7, "Poke bowls for 20 at a startup offsite", "poke", 20, false],
   ];
@@ -364,9 +367,9 @@ export function buildSeed(at = new Date()) {
     };
   };
   const orders: Order[] = [
-    paid("ord-office-40", "req-office-40", "web", [{ menuItemId: "big-breakfast-40", quantity: 1 }], 29000, 6, "delivery"),
-    paid("ord-forum-cake", "req-forum-cake", "forum", [{ menuItemId: "celebration-cake", quantity: 1 }], 9500, 7, "pickup"),
-    paid("ord-story-party", "req-story-party", "social_story", [{ menuItemId: "celebration-cake", quantity: 1 }, { menuItemId: "coffee-traveler", quantity: 1 }], 12700, 10, "delivery"),
+    paid("ord-office-40", "req-office-40", "web", [{ menuItemId: "brunch-spread-40", quantity: 1 }], 29000, 6, "pickup"),
+    paid("ord-forum-cake", "req-forum-cake", "forum", [{ menuItemId: "rainbow-party-platter", quantity: 1 }], 9500, 7, "pickup"),
+    paid("ord-story-party", "req-story-party", "social_story", [{ menuItemId: "rainbow-party-platter", quantity: 1 }, { menuItemId: "coffee-traveler", quantity: 1 }], 12700, 10, "pickup"),
   ];
 
   const outcomes: Outcome[] = [
@@ -377,7 +380,7 @@ export function buildSeed(at = new Date()) {
   // What String would return for the sandbox search: the demo posts plus one that isn't a request.
   const posts: RawPost[] = [
     ...requests.filter((r) => r.id.startsWith("req-demo-")).map(({ source, url, postedAt, text }) => ({ source, url, postedAt, text })),
-    { source: "social_post", url: "https://sandbox.proof.example/social_post/not-a-request", postedAt: iso(now - 2 * HOUR), text: "The croissants at that new place near Union Sq are unreal, 10/10" },
+    { source: "social_post", url: "https://sandbox.proof.example/social_post/not-a-request", postedAt: iso(now - 2 * HOUR), text: "The rainbow bagels at Sunshine in Ardsley are unreal, 10/10" },
   ];
 
   return { businesses: businesses(today), requests, orders, outcomes, posts };

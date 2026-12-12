@@ -6,6 +6,39 @@ Agreed on 2026-12-12, revised the same day. This is the idea we are building. Re
 
 Proof connects food businesses with people who want catering. String agents search the internet, including social media posts and stories, for people asking for catering. Proof matches each request to a business that can fill it and helps that business reply and win the order.
 
+## Launch shop: Sunshine Bagels, Ardsley NY
+
+We are building Proof first for one real shop: **Sunshine Bagels**, 717 Saw Mill River Rd, Ardsley, NY 10502 (Westchester). It is run by a teammate's friend's parents. Proof is the app a forward-deployed engineer builds for this shop, so it earns side income from catering with the owners only baking and handing orders over.
+
+**What we know (public sources, checked 2026-12-12):**
+- **Hours:** Mon–Sat 5:30am–4pm, Sun 6am–3pm.
+- **What it sells:** bagels (Everything, Sesame and rainbow bagels named on its site), breakfast sandwiches, doughnuts, coffee and tea.
+- **Ordering:** online through a HungerRush/Menufy widget, pickup only, paid by Google Pay or Venmo.
+- **Ratings:** about 4.3/5 (283 reviews) on one listing site, 4.0 (124) on Yelp.
+- **Not found:**
+  - a catering or platter menu;
+  - DoorDash, Uber Eats, Grubhub or ezCater listings;
+  - gift cards or social links.
+- **Nearby competitors that cater:** Long Island Bagel Cafe in Scarsdale is on ezCater ($50 minimum), and The Bagel Emporium in Hartsdale advertises catering.
+
+**Why it fits:**
+- **The gap:** there is no catering offer today, while neighbours already sell one.
+- **The 5:30am opening:** trays can be ready before offices, schools and teams start.
+- **The occasions are planned ahead:** office and school breakfasts, sports teams, kids' birthday brunches, shiva platters, Yom Kippur break-fast and open houses.
+- **The area:** Ardsley, Dobbs Ferry, Hastings, Irvington, Elmsford, Hartsdale, Scarsdale, White Plains and Tarrytown. Much of the local asking happens in Facebook groups and on Nextdoor, which apps can't read; reachable sources are public posts, Reddit (r/Westchester, with Reddit's approval for commercial use), the web, direct requests from a catering page on the shop's site, and Yelp quotes.
+
+**Placeholders until the owners confirm:**
+- In the sandbox data (`netlify/lib/seed.mts`): the catering menu, prices, notice, minimum order and delivery radius.
+- Every request and order in the sandbox is made up and labelled sandbox.
+
+**Ask the owners:**
+- Permission to use the shop's name, menu and photos in the app and the demo.
+- Their real menu and prices, including any platters they already sell by phone.
+- How many extra dozen they can make on a given morning, and the notice they need.
+- Whether they want pickup only or nearby delivery.
+- How they want to get paid.
+- What catering people already call them about.
+
 ## Why
 
 - **People ask for catering everywhere, not only on catering sites.** They post a story asking where to get sushi for a party, ask a neighbourhood forum who can do a birthday cake for 50, or ask friends to recommend a caterer for an office event. Nobody is collecting these requests, and most of them never reach the businesses that could fill them.
@@ -158,6 +191,7 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 - The app shell: navigation for the pages above, light and dark themes, and a business switcher (no sign-in yet).
 - The data model (`netlify/lib/model.mts`).
 - **Phase 0 foundation** (see `docs/handoff/phase-0.md`): Blobs storage with zod schemas, sandbox seed data (two businesses, 41 requests, 3 orders) with `POST /api/seed` to reset it, every planned Netlify function and lib file as a working stub, the API client, a basic version of every page and the public order page (`#/o/<draftId>`), and tests. Approving a draft in the app creates a sandbox order link. Finding requests with String, real matching, Whop payments and alerts are not built yet.
+- **Sandbox data retargeted to Sunshine Bagels** in Ardsley: real address and hours, a placeholder catering menu, Westchester demo requests (an Elmsford office breakfast, a Dobbs Ferry shiva, a school PTA breakfast), and a Hartsdale demo sushi shop as the second business. Same totals as before (41 found, 9 matched, 6 sent, 3 orders, $512). Re-seed with `POST /api/seed` to see it.
 - Installable on a phone.
 - Live at https://proof-forcaster.netlify.app.
 

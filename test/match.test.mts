@@ -11,16 +11,16 @@ const request = (id: string) => seed.requests.find((r) => r.id === id)!;
 test("the breakfast story matches the bakery, not the sushi shop", () => {
   const matches = matchRequest(request("req-demo-breakfast"), seed.businesses);
   assert.deepEqual(matches.map((m) => m.businessId), [BAKERY_ID]);
-  assert.ok(matches[0].reasons.includes("0.4 mi away"));
+  assert.ok(matches[0].reasons.includes("2.6 mi away"));
 });
 
 test("the sushi post goes to the sushi shop only", () => {
   assert.deepEqual(matchRequest(request("req-demo-sushi"), seed.businesses).map((m) => m.businessId), [SUSHI_ID]);
 });
 
-test("the gluten-free cake request carries a warning", () => {
+test("the gluten-free shiva request carries a warning", () => {
   const [match] = matchRequest(request("req-demo-cake"), seed.businesses);
-  assert.deepEqual(match.warnings, ["no gluten-free cake on the menu"]);
+  assert.deepEqual(match.warnings, ["no gluten-free bagels on the menu"]);
 });
 
 test("a draft's total is worked out from the menu", () => {

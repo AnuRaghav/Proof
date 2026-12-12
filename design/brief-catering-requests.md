@@ -16,18 +16,26 @@ Catering is usually booked about a week ahead, so the screens are about **findin
 
 ## Demo business (use this data)
 
-- **Business:** Union Square demo bakery (sandbox, clearly labelled "Sandbox"). Makes bagels, pastries, cakes, coffee. Delivers within 2 miles. Minimum order $60. At least 48 hours' notice. Blocked: Dec 24–25.
-- **Catering menu:**
-  - **Bagel breakfast for 12:** a dozen bagels, 2 spreads. $65.
-  - **Pastry box:** 12 pieces. $48.
+- **Business:** **Sunshine Bagels**, 717 Saw Mill River Rd, Ardsley, NY 10502 (Westchester), our launch shop. Real: the address, the hours (Mon–Sat 5:30am–4pm, Sun 6am–3pm), and that it sells bagels (including rainbow bagels), breakfast sandwiches, doughnuts and coffee, with online ordering for pickup. **Placeholders until the owners confirm:** the catering menu, prices, notice, minimum order and delivery. Everything is labelled "Sandbox". Minimum order $60. At least 48 hours' notice. Blocked: Dec 24–25.
+- **Catering menu (placeholder prices):**
+  - **Bagel platter for 12:** a dozen bagels, 2 cream cheeses. $65.
+  - **Doughnut box:** a dozen. $48.
   - **Coffee traveler:** serves 10. $32.
-  - **Celebration cake:** serves 30. $95. 72 hours' notice.
-  - **Big breakfast for 40:** 4 dozen bagels, 6 spreads, 4 coffee travelers. $290.
+  - **Rainbow bagel party platter:** serves 30. $95. 72 hours' notice.
+  - **Brunch spread for 40:** bagels, spreads, lox, whitefish salad. $290.
+- **The shop's edge:** it opens at 5:30am, so trays can be ready before offices, schools and teams start.
 - **Requests waiting:**
-  - "Planning a team breakfast for ~30 people next Friday near Union Sq, any bakery recs that cater??" Found in a **public story**, 22 minutes ago, expires in 23h. Matched because: makes breakfast catering, 0.4 mi away, free next Friday. Draft: 3 bagel breakfasts + 3 coffee travelers, $291.
-  - "Need a birthday cake for 30 on Dec 20, gluten-free if possible." Found on a **neighbourhood forum**, 3 hours ago. Matched because: makes cakes, 1.1 mi away. Warning: no gluten-free cake on the menu. Draft asks whether a regular cake works or offers a custom quote.
-  - "Who can cater sushi for 20 next Saturday?" Found on **X**, 1 hour ago. **Not matched** to this business (doesn't make sushi); shown only on Sources as found and sent to another business.
-- **This month (sandbox):** 41 requests found, 9 matched to this business, 6 replies sent, 3 orders won, $512.
+  - "Planning a team breakfast for ~30 people next Friday at our Elmsford office, any bagel place nearby that caters??" Found in a **public story**, 22 minutes ago, expires in 23h. Matched because: makes bagel platters, 2.6 mi away, free next Friday. Draft: 3 bagel platters + 3 coffee travelers, $291, ready from 7am.
+  - "Need bagels and spreads for about 30 for a shiva on <date> in Dobbs Ferry, gluten-free options if possible." Found on a **neighbourhood forum**, 3 hours ago. Matched because: makes bagel platters, 1.9 mi away. Warning: no gluten-free bagels on the menu. The draft offers condolences, offers a platter for 30 and asks whether regular bagels work.
+  - "Who can cater sushi for 20 next Saturday? Hartsdale/Scarsdale area" Found on **X**, 1 hour ago. **Not matched** to Sunshine; sent to another business (Hartsdale demo sushi) and shown only on Sources.
+- **Typical Westchester bagel catering to design for:**
+  - Office breakfasts.
+  - School and PTA teacher breakfasts.
+  - Sports-team mornings.
+  - Kids' birthday brunches.
+  - Shiva platters and Yom Kippur break-fast.
+  - Open houses.
+- **This month (sandbox):** 41 requests found, 9 matched to Sunshine, 6 replies sent, 3 orders won, $512.
 
 ## Screens
 
