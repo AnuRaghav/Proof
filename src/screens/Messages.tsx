@@ -115,7 +115,7 @@ function MessagesBody({ chats, orders, business, onChange }: { chats: BuyerChats
         })}
         {waiting.length > 0 && (
           <div className="mt-1 flex flex-col gap-1 border-t border-line p-2">
-            <span className="label text-[10px]">Paid, no chat yet</span>
+            <span className="label">Paid, no chat yet</span>
             {waiting.map((o) => (
               <div key={o.id} className="flex items-center justify-between gap-2 text-xs">
                 <span className="line-clamp-2 text-ink-muted">{orderLine(o)}</span>

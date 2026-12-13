@@ -54,7 +54,7 @@ function EarningsBody({ s }: { s: SourcesResponse }) {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Panel className="flex flex-col gap-1 p-4">
-          <span className="label text-[10px]">Revenue</span>
+          <span className="label">Revenue</span>
           <span className="num text-[28px] leading-none">{money(t.revenueCents)}</span>
           <span className="text-xs text-ink-muted">
             from {t.won} order{t.won === 1 ? "" : "s"}
@@ -62,12 +62,12 @@ function EarningsBody({ s }: { s: SourcesResponse }) {
           </span>
         </Panel>
         <Panel className="flex flex-col gap-1 p-4">
-          <span className="label text-[10px]">Whop fees (estimate)</span>
+          <span className="label">Whop fees (estimate)</span>
           <span className="num text-[28px] leading-none">{money(fees)}</span>
           <span className="text-xs text-ink-muted">2.7% + $0.30 per payment, Whop's published card rate</span>
         </Panel>
         <Panel className="flex flex-col gap-1 p-4">
-          <span className="label text-[10px]">After fees (estimate)</span>
+          <span className="label">After fees (estimate)</span>
           <span className="num text-[28px] leading-none">{money(Math.max(0, t.revenueCents - fees))}</span>
           <span className="text-xs text-ink-muted">before payout fees</span>
         </Panel>
@@ -95,9 +95,9 @@ function EarningsBody({ s }: { s: SourcesResponse }) {
           <div className="flex h-40 items-end gap-2" role="img" aria-label={weeks.map((w) => `Week of ${w.weekStart}: ${money(w.revenueCents)}`).join("; ")}>
             {weeks.map((w) => (
               <div key={w.weekStart} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                <span className="num text-[10.5px] text-ink-muted">{w.revenueCents ? money(w.revenueCents) : ""}</span>
+                <span className="num text-[11.5px] text-ink-muted">{w.revenueCents ? money(w.revenueCents) : ""}</span>
                 <div className="w-full max-w-12 rounded-t-[6px] bg-mustard" style={{ height: `${(w.revenueCents / maxWeek) * 75}%`, minHeight: w.revenueCents ? 4 : 0 }} />
-                <span className="num text-[10.5px] text-ink-muted">{new Date(`${w.weekStart}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
+                <span className="num text-[11.5px] text-ink-muted">{new Date(`${w.weekStart}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
               </div>
             ))}
           </div>
@@ -126,7 +126,7 @@ function EarningsBody({ s }: { s: SourcesResponse }) {
         <h2 className="label m-0 font-normal">By source</h2>
         <Panel className="overflow-x-auto p-1">
           <table className="w-full text-left text-sm">
-            <thead className="label text-[10.5px]">
+            <thead className="label">
               <tr><th className="p-3 font-normal">Source</th><th className="p-3 font-normal">Found</th><th className="p-3 font-normal">Matched</th><th className="p-3 font-normal">Replied</th><th className="p-3 font-normal">Won</th><th className="p-3 font-normal">Revenue</th></tr>
             </thead>
             <tbody>

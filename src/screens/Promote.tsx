@@ -167,7 +167,7 @@ function AdCard({ ad, business, onChange }: { ad: Ad; business: Business; onChan
           className="w-full resize-y rounded-[12px] border border-input bg-background p-3 text-[15px] leading-[1.5] text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         />
       ) : (
-        <p className="m-0 max-w-[65ch] whitespace-pre-line rounded-[14px] bg-surface-1 px-3.5 py-3 text-[15px] leading-[1.5]">{ad.text}</p>
+        <p className="m-0 max-w-[58ch] whitespace-pre-line rounded-[14px] bg-surface-1 px-3.5 py-3 text-[15px] leading-[1.5]">{ad.text}</p>
       )}
       <p className="m-0 text-xs text-ink-muted">Offers: {ad.items.map((i) => menu.get(i.menuItemId)?.name ?? i.menuItemId).join(" · ")}</p>
 

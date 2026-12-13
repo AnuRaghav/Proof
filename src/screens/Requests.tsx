@@ -46,7 +46,7 @@ export function RequestsTab() {
               if (tab === "needs") shown.sort(bySoonest);
               return (
                 <>
-                  <p className="m-0 max-w-[62ch] text-[15px] text-ink-muted">
+                  <p className="m-0 max-w-[56ch] text-[15px] text-ink-muted">
                     {list.length === 0 ? (
                       "No requests yet. String searches public posts, forums and the web through the day."
                     ) : waiting.length === 0 ? (
@@ -171,7 +171,7 @@ function RequestCard({ item: { request, match }, business, onChange }: { item: R
         )}
 
         {draft && (
-          <section aria-label="Your reply" className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface-1 p-4">
+          <section aria-label="Your reply" className="flex flex-col gap-3 border-t border-line pt-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold">Reply from {business.name}</span>
               {expired ? (
@@ -191,7 +191,7 @@ function RequestCard({ item: { request, match }, business, onChange }: { item: R
                 className="w-full resize-y rounded-[12px] border border-input bg-background p-3 text-[15px] leading-[1.5] text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               />
             ) : (
-              <p className="m-0 max-w-[65ch] rounded-[14px] rounded-tl-[4px] bg-ink px-3.5 py-3 text-[15px] leading-[1.5] text-on-ink">{draft.message}</p>
+              <p className="m-0 max-w-[58ch] rounded-[14px] rounded-tl-[4px] bg-ink px-3.5 py-3 text-[15px] leading-[1.5] text-on-ink">{draft.message}</p>
             )}
             <ul className="m-0 flex list-none flex-col divide-y divide-line p-0 text-sm">
               {draft.items.map((i) => {

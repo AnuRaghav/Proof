@@ -65,7 +65,7 @@ function OrdersBody({ orders, business }: { orders: Order[]; business: Business 
           <Panel className="p-3">
             <div className="grid grid-cols-7 gap-1 text-center">
               {[...Array(7)].map((_, i) => (
-                <span key={i} className="label text-[10px]">{dayName(addDays(today, i), { weekday: "narrow" })}</span>
+                <span key={i} className="label">{dayName(addDays(today, i), { weekday: "narrow" })}</span>
               ))}
               {[...Array(28)].map((_, i) => {
                 const d = addDays(today, i);
@@ -84,7 +84,7 @@ function OrdersBody({ orders, business }: { orders: Order[]; business: Business 
                     )}
                   >
                     <span className="num">{dayName(d, { day: "numeric" })}</span>
-                    {n > 0 && <span className="num text-[10px]">{n}</span>}
+                    {n > 0 && <span className="num text-[11px]">{n}</span>}
                   </button>
                 );
               })}

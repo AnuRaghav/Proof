@@ -81,7 +81,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry: () =
 
 export function SandboxTag() {
   return (
-    <span className="num inline-flex items-center rounded-[6px] bg-neutral-bg px-2 py-0.5 text-[10.5px] tracking-[0.06em] uppercase">
+    <span className="num inline-flex items-center rounded-[6px] bg-neutral-bg px-2 py-0.5 text-[11.5px] tracking-[0.06em] uppercase">
       Sandbox
     </span>
   );
@@ -116,7 +116,7 @@ export function Pill({ tone = "neutral", children }: { tone?: "needs" | "done" |
   return (
     <span
       className={cn(
-        "num inline-flex items-center rounded-[6px] px-2 py-0.5 text-[10.5px] tracking-[0.06em] uppercase",
+        "num inline-flex items-center rounded-[6px] px-2 py-0.5 text-[11.5px] tracking-[0.06em] uppercase",
         tone === "needs" && "bg-up-bg text-up",
         tone === "done" && "bg-down-bg text-down",
         tone === "neutral" && "bg-neutral-bg text-ink-muted",

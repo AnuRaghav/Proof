@@ -367,7 +367,7 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
             <div className="rounded-[14px] bg-surface-1 px-3.5 py-3 text-[15px] leading-[1.5]">
               <p className="m-0 text-sm text-ink-muted">To: {email.to ?? (lead.contactPhone ? `no email found: call ${lead.contactPhone}` : "no email found (send it through their page)")}</p>
               <p className="m-0 font-semibold">{email.subject}</p>
-              <p className="m-0 mt-2 max-w-[70ch] whitespace-pre-line">{email.body}</p>
+              <p className="m-0 mt-2 max-w-[52ch] whitespace-pre-line">{email.body}</p>
             </div>
           )}
           {email.items.length > 0 && (
