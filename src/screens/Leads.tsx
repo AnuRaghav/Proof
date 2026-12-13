@@ -1,7 +1,7 @@
 // Leads (docs/feature-leads.md). Upcoming events near the business that will need food, each with an offer
 // email to the organiser. Nothing is sent until the owner approves it and sends it from their own email.
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, Calendar03Icon, CheckmarkCircle02Icon, Copy01Icon, Link01Icon, Location01Icon, Mail01Icon, PencilEdit02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, Calendar03Icon, Call02Icon, CheckmarkCircle02Icon, Copy01Icon, Link01Icon, Location01Icon, Mail01Icon, PencilEdit02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Loaded, Page, Panel, Pill, SandboxTag, inputClass } from "@/components/parts";
@@ -45,7 +45,7 @@ export function Leads() {
   return (
     <Page
       title="Leads"
-      about="Upcoming events near you that will need food: hackathons, races, tournaments, school staff days, office openings. Proof reads each event's page, finds the organiser's public email and drafts an offer. Nothing is sent until you approve it and send it from your own email."
+      about="Upcoming events near you that will need food: hackathons, races, tournaments, school staff days, office openings. Proof reads each event's page, finds the organiser's public email or phone and checks it, and drafts an offer. Nothing is sent until you approve it and send it from your own email."
       action={<Button size="lg" disabled={searching} onClick={search}>{searching ? "Starting…" : "Find leads now"}</Button>}
     >
       <Loaded state={leads}>
@@ -83,7 +83,10 @@ function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business
           <span>Searching event pages…</span>
         ) : run ? (
           <span>
-            Last searched {ago(run.at)}{run.sandbox ? " (sandbox: no String key, so only demo leads)" : `: ${run.candidates} pages, ${run.saved} new ${run.saved === 1 ? "lead" : "leads"}`}
+            Last searched {ago(run.at)}
+            {run.sandbox
+              ? " (sandbox: no String key, so only demo leads)"
+              : `: ${run.candidates} results${run.listings ? `, ${run.listings} event lists opened` : ""}, ${run.saved} new ${run.saved === 1 ? "lead" : "leads"}${run.noContact ? `, ${run.noContact} dropped with no email or phone` : ""}`}
             {run.error ? `, failed (${run.error})` : ""}.
           </span>
         ) : (
@@ -167,7 +170,7 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
     setBusy(true);
     try {
       await api.decideLead(action === "edit" ? { action, businessId: business.id, leadId: lead.id, subject, body, to } : { action, businessId: business.id, leadId: lead.id });
-      if (action === "approve") toast.success(email?.to ? "Approved. Open it in your email and send it." : "Approved. Copy it and send it through their page.");
+      if (action === "approve") toast.success(email?.to ? "Approved. Open it in your email and send it." : lead.contactPhone ? "Approved. Call them, and use the email as your notes." : "Approved. Copy it and send it through their page.");
       if (action === "sent") toast.success("Marked as sent.");
       if (action === "decline") toast("Declined. Nothing was sent.");
       setEditing(false);
@@ -199,8 +202,17 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
         <li className="flex items-center gap-1.5"><HugeiconsIcon icon={Calendar03Icon} className="size-4 text-ink-muted" /> {dayRange(lead.startsAt, lead.endsAt)}</li>
         {lead.place && <li className="flex items-center gap-1.5"><HugeiconsIcon icon={Location01Icon} className="size-4 text-ink-muted" /> {lead.place}</li>}
         {lead.headcount && <li className="flex items-center gap-1.5"><HugeiconsIcon icon={UserGroupIcon} className="size-4 text-ink-muted" /> about {lead.headcount} people</li>}
-        <li className="flex items-center gap-1.5"><HugeiconsIcon icon={Mail01Icon} className="size-4 text-ink-muted" /> {lead.contactEmail ?? "No public email"}</li>
+        <li className="flex items-center gap-1.5"><HugeiconsIcon icon={Mail01Icon} className="size-4 text-ink-muted" /> {lead.contactEmail ?? "No email found"}</li>
+        {lead.contactPhone && (
+          <li className="flex items-center gap-1.5"><HugeiconsIcon icon={Call02Icon} className="size-4 text-ink-muted" /> <a href={`tel:${lead.contactPhone.replace(/\D/g, "")}`}>{lead.contactPhone}</a></li>
+        )}
       </ul>
+      {lead.contactSource && (
+        <p className="m-0 text-xs text-ink-muted">
+          Contact found on the {lead.contactSource.how}:{" "}
+          <a href={lead.contactSource.url} target="_blank" rel="noopener noreferrer" className="break-all">{lead.contactSource.url.replace(/^https?:\/\/(www\.)?/, "")}</a>. Check it before you send.
+        </p>
+      )}
       {lead.meals.length > 0 && (
         <p className="m-0 text-sm"><span className="text-ink-muted">Meals on the schedule: </span>{lead.meals.map((m) => (m.at ? `${m.label}, ${whenNY(m.at)}` : m.label)).join(" · ")}</p>
       )}
@@ -235,7 +247,7 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
             </div>
           ) : (
             <div className="rounded-[14px] bg-surface-1 px-3.5 py-3 text-[15px] leading-[1.5]">
-              <p className="m-0 text-sm text-ink-muted">To: {email.to ?? "no public email (send it through their page)"}</p>
+              <p className="m-0 text-sm text-ink-muted">To: {email.to ?? (lead.contactPhone ? `no email found: call ${lead.contactPhone}` : "no email found (send it through their page)")}</p>
               <p className="m-0 font-semibold">{email.subject}</p>
               <p className="m-0 mt-2 max-w-[70ch] whitespace-pre-line">{email.body}</p>
             </div>
@@ -280,6 +292,10 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
           {email.to ? (
             <Button size="lg" asChild>
               <a href={mailto(email)}><HugeiconsIcon icon={Mail01Icon} className="size-5" /> Open in email</a>
+            </Button>
+          ) : lead.contactPhone ? (
+            <Button size="lg" asChild>
+              <a href={`tel:${lead.contactPhone.replace(/\D/g, "")}`}><HugeiconsIcon icon={Call02Icon} className="size-5" /> Call {lead.contactPhone}</a>
             </Button>
           ) : (
             <Button size="lg" onClick={() => window.open(lead.url, "_blank", "noopener")}>Open their page</Button>

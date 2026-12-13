@@ -131,5 +131,8 @@ See `docs/feature-leads.md` and `docs/handoff/leads.md`. String finds event page
 - [x] **Leads** screen: paste a link, Find leads now, Approve / Edit / Decline, Open in email, I sent it.
 - [x] Demo leads, including the real eeg/hack lead while it runs.
 - [x] Tests in `test/leads.test.mts`.
-- [ ] Run a real lead search with `STRING_API_KEY` and tune `LEAD_QUERIES`.
+- [x] Open listing pages and read each event on them; skip ticketing-site pages that aren't events.
+- [x] Find and check each event's email or phone (event page, organiser profile, website, web search); drop finds with neither.
+- [x] Run a real lead search with `STRING_API_KEY` (2026-12-13).
+- [ ] Tune `LEAD_QUERIES` for Westchester: village and school calendars, RunSignup's Westchester races.
 - [ ] Later: send through an email provider after approval; count leads on Sources and Earnings.

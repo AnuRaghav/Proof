@@ -333,8 +333,12 @@ export type Lead = {
   /** Times the group eats, from the page's schedule: "Breakfast" on Sun Dec 13 at 9:00. */
   meals: { label: string; at?: When }[];
   organizer?: string;
-  /** A public contact email shown on the page. Never guessed. */
+  /** A public contact email, printed on a page about the event or its organiser. Never guessed. */
   contactEmail?: string;
+  /** A public phone number, found and checked the same way. */
+  contactPhone?: string;
+  /** Where the contact details were found, so the owner can check them. */
+  contactSource?: { url: string; how: "event page" | "organiser's page" | "organiser's website" | "web search"; checkedAt: When };
   /** One or two sentences about the event, from the page. */
   summary: string;
   /** 0 to 1: how likely this event is to buy food from a local business. */
@@ -387,6 +391,10 @@ export type LeadRun = {
   skipped: number;
   /** Pages that aren't an upcoming event that will need food. */
   rejected: number;
+  /** Listing pages (many events on one page) opened to reach each event's own page. */
+  listings?: number;
+  /** Events turned down because no email or phone number could be found and checked. */
+  noContact?: number;
   saved: number;
   sandbox: boolean;
   error?: string;

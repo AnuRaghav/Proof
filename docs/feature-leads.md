@@ -6,18 +6,33 @@ Added 2026-12-12. Requests are people who already asked for catering; they're ra
 
 ## How it works
 
-1. **Find.** Every morning, String searches Google for event pages in NYC and Westchester, mostly on event sites that list one event per page: Luma, Eventbrite, RunSignup, Devpost and Meetup. The queries are in `LEAD_QUERIES` in `netlify/lib/lead-run.mts`. The owner can also paste an event's link on the Leads screen.
+1. **Find.** Every morning, String searches Google for event pages in NYC and Westchester, mostly on event sites: Luma, Eventbrite, RunSignup, Devpost and Meetup. The queries are in `LEAD_QUERIES` in `netlify/lib/lead-run.mts`. The owner can also paste an event's link on the Leads screen.
+   - **Listing pages** show many events on one page: Eventbrite's `/d/` pages, `?page=` URLs and Luma's city pages. They aren't read as a lead. String opens them (up to 4 a run), and each single-event page they link to is read instead.
+   - **Other ticketing-site pages are skipped:** sign-up forms, donation and sponsor pages, and Devpost project pages. On those sites only real event pages are read.
+   - **Read cap:** each run reads up to 20 events, alternating between search results and events from listing pages. The rest are read on later runs.
 2. **Read.** String's extractor reads each page against `LEAD_SCHEMA`: is it an upcoming event, its name, kind, dates, place, headcount, meals with times, organiser and public contact email. With no key, or if String fails, `readEventPage` reads the page with patterns instead. That reader is rougher but handles the hackathon page fully.
-3. **Check.** `checkLead` decides whether the business can feed the event:
-   - **Hard checks** for leads String found: the event isn't over; it's inside the delivery radius (events of 100+ people are offered up to 25 mi away, with a warning); the business makes the meal (no breakfast-only events for a sushi shop); the day isn't blocked.
+3. **Find the contact.** `findContact` (`lead-run.mts`) looks for the organiser's email or phone, in order:
+   1. The event page.
+   2. The organiser's profile on the ticketing site (Eventbrite `/o/`, Luma, Meetup).
+   3. The organiser's own website and its contact page.
+   4. A String web search for the organiser.
+
+   A detail only counts if it's printed on a page that is the event's own site or names the event or organiser. Emails also need a domain that accepts mail (a DNS MX check).
+
+   Junk is ignored: noreply addresses, the ticketing site's own addresses, phone numbers on ticketing-site pages (those are the site's support line), and toll-free numbers. The card shows where the contact was found, with a link.
+
+   **An event String found with no checked email or phone is dropped.** A pasted link is kept, with a warning. A phone-only lead gets a **Call** button, and the email becomes the owner's notes.
+4. **Check.** `checkLead` decides whether the business can feed the event:
+   - **Hard checks** for leads String found: the event isn't over; it's somewhere we can place; it's inside the delivery radius (events of 100+ people are offered up to 25 mi away, with a warning); the business makes the meal (no breakfast-only events for a sushi shop); the day isn't blocked.
    - **A link the owner pasted** turns those same checks into warnings, because it's their call.
    - **Other warnings:** short notice, no headcount, no email on the page.
-4. **Draft.** `draftLeadEmail` writes the offer from a template:
+   - **Meals:** when the page has no schedule but the name says "Breakfast" (or brunch, lunch, dinner), that's the meal.
+5. **Draft.** `draftLeadEmail` writes the offer from a template:
    - The quote is the cheapest order from the menu that feeds the headcount.
    - It includes the business's order page link.
    - It says "if this one is covered, we'd love to feed your next event".
    - When it's short notice, it asks them to reply today.
-5. **Approve and send.** The owner chooses Approve, Edit or Decline, then **Open in email**. That opens their own mail app with the email filled in. They press send, then tap **I sent it**. Nothing is sent by Proof.
+6. **Approve and send.** The owner chooses Approve, Edit or Decline, then **Open in email**. That opens their own mail app with the email filled in. They press send, then tap **I sent it**. Nothing is sent by Proof.
 
 ## Rules
 
@@ -36,10 +51,10 @@ Added 2026-12-12. Requests are people who already asked for catering; they're ra
 | `netlify/functions/leads-background.mts` | One lead search (up to 15 min) |
 | `netlify/functions/find-leads.mts` | Daily at 7am New York |
 | `src/screens/Leads.tsx` | The Leads tab: paste a link, Find leads now, cards with the email |
-| `test/leads.test.mts` | 12 tests |
+| `test/leads.test.mts` | 26 tests |
 
 ## Not built yet
 
 - **Sending from Proof.** It would need an email provider (such as Resend or Gmail) connected to the owner's address. Approval would still be required.
 - **Replies and outcomes.** Replies go to the owner's inbox. Leads don't yet count on Sources or Earnings.
-- **Not tried live with a String key yet.** The search queries need tuning on a live run.
+- **Search queries need tuning.** The live runs on 2026-12-12 found mostly NYC nightlife and tech events: real, with checked contacts, but not near Sunshine Bagels. More Westchester sources would help, such as village calendars, school district calendars and RunSignup's Westchester races.

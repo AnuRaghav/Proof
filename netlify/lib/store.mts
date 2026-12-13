@@ -140,6 +140,8 @@ export const LeadSchema = z.object({
   meals: z.array(z.object({ label: z.string().min(1), at: when.optional() })),
   organizer: z.string().optional(),
   contactEmail: z.string().email().optional(),
+  contactPhone: z.string().optional(),
+  contactSource: z.object({ url: z.string(), how: z.enum(["event page", "organiser's page", "organiser's website", "web search"]), checkedAt: when }).optional(),
   summary: z.string(),
   score: z.number().min(0).max(1),
   status: z.enum(["found", "matched", "skipped", "expired"]),

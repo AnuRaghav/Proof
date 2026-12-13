@@ -1,19 +1,29 @@
-// Leads (docs/feature-leads.md). Searching for event pages with String, reading them, saving leads and
-// matching them to businesses. The rules themselves are in leads.mts.
+// Leads (docs/feature-leads.md). Searching for event pages with String, reading them, finding and checking
+// each event's contact details, saving leads and matching them to businesses. The rules are in leads.mts.
 import { getStore } from "@netlify/blobs";
-import { buildLead, leadExpired, leadIdFor, LEAD_SCHEMA, matchLead, readEventPage, htmlToText, type ExtractedLead } from "./leads.mts";
+import { promises as dns } from "node:dns";
+import {
+  bestEmail, buildLead, contactLinksIn, emailsIn, eventLinksIn, htmlToText, isEventPage, isFormUrl, isListingUrl, leadExpired, leadIdFor,
+  LEAD_SCHEMA, matchLead, mentions, onPlatform, organizerLinksIn, phonesIn, readEventPage, type ExtractedLead,
+} from "./leads.mts";
 import type { Lead, LeadRun } from "./model.mts";
 import { orderUrlFor } from "./promote.mts";
 import { nyTime, nyDate } from "./seed.mts";
 import { getItem, listItems, putItem } from "./store.mts";
-import { isSandbox, resolveLink, stringCall } from "./string.mts";
+import { blockedReason, isSandbox, resolveLink, stringCall } from "./string.mts";
 
-/** Most pages String's extractor reads per run, to bound cost and time. */
-const MAX_READ = 15;
+/** Most event pages read per run, to bound cost and time (background functions get 15 min). */
+const MAX_READ = 20;
+/** Listing pages opened per run, and pages read at once. */
+const MAX_LISTINGS = 4;
+const AT_ONCE = 4;
+/** Pages the contact search may open for one event, and web searches it may run. */
+const CONTACT_PAGES = 6;
+const CONTACT_SEARCHES = 2;
 
 // ---- Where to look (tune here) ----
 // Event pages for the next month near our businesses: NYC and Westchester (Sunshine Bagels is in Ardsley).
-// Event sites list one event per page, which String's extractor reads well.
+// Results that are listing pages are opened and each event on them is read.
 const EVENT_SITES = "(site:lu.ma OR site:luma.com OR site:eventbrite.com OR site:runsignup.com OR site:devpost.com OR site:meetup.com)";
 export const LEAD_QUERIES = [
   `${EVENT_SITES} hackathon New York`,
@@ -39,26 +49,132 @@ async function saveRun(run: LeadRun) {
 
 export const lastLeadRun = async () => ((await runs().get("leads", { type: "json" })) as LeadRun | null) ?? undefined;
 
-// ---- Reading one page ----
+// ---- Opening pages ----
 
-/** The page's HTML, read directly (free). Null when the site refuses or times out. */
-async function fetchPage(url: string): Promise<string | null> {
+export type Page = { url: string; html: string; text: string };
+
+/**
+ * A page's HTML. Through String when there's a key (it renders JavaScript, which Eventbrite and Luma need),
+ * else fetched directly. Null for block pages, login walls and errors.
+ */
+export async function getPage(url: string): Promise<Page | null> {
+  if (!isSandbox()) {
+    try {
+      const res = await stringCall<{ statusCode: number; data?: string; finalUrl?: string }>("/fetch", { url }, 60_000);
+      const html = res?.data ?? "";
+      if (!blockedReason(res?.statusCode ?? 0, html)) return { url: res.finalUrl ?? url, html, text: htmlToText(html) };
+    } catch (e) {
+      console.warn(`leads: String couldn't open ${url}:`, (e as Error).message);
+    }
+  }
   try {
     const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; ProofLeads/1.0)" }, redirect: "follow", signal: AbortSignal.timeout(15_000) });
-    return res.ok ? await res.text() : null;
+    const html = res.ok ? await res.text() : "";
+    return res.ok && !blockedReason(200, html) ? { url: res.url || url, html, text: htmlToText(html) } : null;
   } catch {
     return null;
   }
 }
 
+/** True when the email's domain accepts mail (has MX records, or at least an address). */
+export async function emailDomainWorks(email: string): Promise<boolean> {
+  const domain = email.split("@")[1];
+  const within = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), 5_000))]);
+  try {
+    if ((await within(dns.resolveMx(domain))).length) return true;
+  } catch {}
+  try {
+    return (await within(dns.resolve4(domain))).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Web results through String (URLs only), for the contact search. */
+async function searchUrls(query: string, max = 3): Promise<string[]> {
+  if (isSandbox()) return [];
+  const r = await stringCall<any>("/search", { query, country: "us", language: "en" });
+  const rows: { url?: string }[] = Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.results) ? r.results : [];
+  const urls = await Promise.all(rows.filter((x) => x.url).slice(0, max).map((x) => resolveLink(x.url!)));
+  return urls.filter((u) => !u.startsWith("https://request.usestring.ai/"));
+}
+
+// ---- Finding and checking contact details ----
+
+export type Contact = { email?: string; phone?: string; source: NonNullable<Lead["contactSource"]> };
+export type ContactDeps = { getPage: typeof getPage; searchUrls: typeof searchUrls; emailDomainWorks: typeof emailDomainWorks; now: Date };
+
 /**
- * Read an event page into a lead. String's extractor reads it when there's a key; otherwise, or if String
- * fails, a plain reading of the page with patterns (leads.mts, readEventPage). Null if it isn't an
- * upcoming event. The email is kept only if it's on the page.
+ * The organiser's email or phone number, looked for in order: the event page, the organiser's profile on the
+ * ticketing site, the organiser's own website and its contact page, then a web search for the organiser.
+ * A detail counts only if it is printed on a page that is the event's own site or names the event or its
+ * organiser, and an email only if its domain accepts mail. Null when nothing passes.
  */
-export async function readLead(url: string, foundBy: Lead["foundBy"], now = new Date()): Promise<Lead | null> {
-  const html = await fetchPage(url);
-  const pageText = html ? htmlToText(html) : undefined;
+export async function findContact(lead: Lead, eventPage: Page | null, deps: ContactDeps = { getPage, searchUrls, emailDomainWorks, now: new Date() }): Promise<Contact | null> {
+  let opened = 0;
+  const seen = new Set<string>();
+  const open = async (url: string) => {
+    if (seen.has(url) || opened >= CONTACT_PAGES || isFormUrl(url)) return null;
+    seen.add(url);
+    opened++;
+    return deps.getPage(url).catch(() => null);
+  };
+  const check = async (page: Page | null, how: Contact["source"]["how"]): Promise<Contact | null> => {
+    if (!page || !mentions(page.text, lead, page.url)) return null;
+    const emails: string[] = [];
+    for (const e of emailsIn(page.html)) if (await deps.emailDomainWorks(e)) emails.push(e);
+    const email = bestEmail(emails, how === "organiser's website" ? page.url : undefined);
+    // A ticketing site's page shows the site's own support line, never the organiser's.
+    const phone = onPlatform(page.url) ? undefined : phonesIn(page.html)[0];
+    return email || phone ? { ...(email && { email }), ...(phone && { phone }), source: { url: page.url, how, checkedAt: deps.now.toISOString() } } : null;
+  };
+
+  if (eventPage) seen.add(eventPage.url);
+  const onEvent = await check(eventPage, "event page");
+  if (onEvent?.email) return onEvent;
+
+  const { profiles, websites } = eventPage ? organizerLinksIn(eventPage.html, eventPage.url) : { profiles: [], websites: [] };
+  const sites = new Set(websites);
+  for (const url of profiles) {
+    const page = await open(url);
+    const found = await check(page, "organiser's page");
+    if (found?.email) return found;
+    if (page) organizerLinksIn(page.html, page.url).websites.forEach((w) => sites.add(w));
+  }
+  for (const url of [...sites].slice(0, 2)) {
+    const home = await open(url);
+    const found = await check(home, "organiser's website");
+    if (found?.email) return found;
+    for (const c of home ? contactLinksIn(home.html, home.url) : []) {
+      const more = await check(await open(c), "organiser's website");
+      if (more?.email) return more;
+      if (more && !onEvent) return more;
+    }
+    if (found && !onEvent) return found;
+  }
+  if (onEvent) return onEvent;
+
+  // Last: ask the web who the organiser is and how to reach them.
+  const queries = [lead.organizer && `"${lead.organizer}" contact`, `"${lead.name}" contact email`].filter(Boolean).slice(0, CONTACT_SEARCHES) as string[];
+  for (const q of queries) {
+    const urls = await deps.searchUrls(q).catch(() => [] as string[]);
+    for (const url of urls) {
+      const found = await check(await open(url), "web search");
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// ---- Reading one event page ----
+
+/**
+ * Read an event page into a lead, with checked contact details. String's extractor reads it when there's a
+ * key; otherwise, or if String fails, a plain reading with patterns (readEventPage). Null if it isn't an
+ * upcoming event. The lead's email and phone are only ever what findContact checked.
+ */
+export async function readLead(url: string, foundBy: Lead["foundBy"], now = new Date(), deps?: ContactDeps): Promise<Lead | null> {
+  const page = await (deps?.getPage ?? getPage)(url);
   let x: ExtractedLead | null = null;
   if (!isSandbox()) {
     try {
@@ -69,39 +185,76 @@ export async function readLead(url: string, foundBy: Lead["foundBy"], now = new 
       console.warn(`leads: String failed on ${url}:`, (e as Error).message);
     }
   }
-  if (!x && html) x = readEventPage(html);
+  if (!x && page) x = readEventPage(page.html);
   if (!x) throw new Error("Couldn't open that page");
-  return buildLead(url, x, now, foundBy, pageText);
+  const lead = buildLead(url, x, now, foundBy, page?.text);
+  if (!lead) return null;
+  const contact = await findContact(lead, page, deps ?? { getPage, searchUrls, emailDomainWorks, now });
+  const { contactEmail: _unchecked, ...rest } = lead;
+  return { ...rest, ...(contact?.email && { contactEmail: contact.email }), ...(contact?.phone && { contactPhone: contact.phone }), ...(contact && { contactSource: contact.source }) };
 }
 
 // ---- Searching ----
-
-type SearchResult = { url?: string; title?: string };
-const rowsOf = (r: any): SearchResult[] => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.results) ? r.results : []);
 
 /** Event pages from Google through String, for the next month. Deduped. */
 async function searchLeadPages(): Promise<string[]> {
   const results = await Promise.allSettled(LEAD_QUERIES.map((query) => stringCall("/search", { query, dateRange: "month", country: "us", language: "en" })));
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length === results.length) throw (failed[0] as PromiseRejectedResult).reason;
-  const urls = await Promise.all(results.flatMap((r) => (r.status === "fulfilled" ? rowsOf(r.value) : [])).filter((r) => r.url).map((r) => resolveLink(r.url!)));
+  const rows = (r: any): { url?: string }[] => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.results) ? r.results : []);
+  const urls = await Promise.all(results.flatMap((r) => (r.status === "fulfilled" ? rows(r.value) : [])).filter((r) => r.url).map((r) => resolveLink(r.url!)));
   const seen = new Set<string>();
   return urls.filter((u) => !u.startsWith("https://request.usestring.ai/") && !seen.has(u) && seen.add(u));
 }
 
-/** One lead search: find pages → skip known → read → save → match. Sandbox (no key): matches the seed's leads only. */
+/** Runs `fn` over `items`, `n` at a time. */
+async function inBatches<T>(items: T[], n: number, fn: (item: T) => Promise<void>) {
+  for (let i = 0; i < items.length; i += n) await Promise.all(items.slice(i, i + n).map(fn));
+}
+
+/**
+ * One lead search: find pages → open listing pages and take each event on them → skip known → read each
+ * event and find its contact → keep events with a checked email or phone → match.
+ * Sandbox (no key): matches the seed's leads only.
+ */
 export async function runLeadSearch(site: string, now = new Date()): Promise<LeadRun> {
-  const run: LeadRun = { at: now.toISOString(), candidates: 0, skipped: 0, rejected: 0, saved: 0, sandbox: isSandbox() };
+  const run: LeadRun = { at: now.toISOString(), candidates: 0, skipped: 0, rejected: 0, saved: 0, listings: 0, noContact: 0, sandbox: isSandbox() };
   await saveRun({ ...run, running: true });
   try {
     if (!isSandbox()) {
-      const urls = await searchLeadPages();
-      run.candidates = urls.length;
-      let read = 0;
-      for (const url of urls) {
+      const found = await searchLeadPages();
+      run.candidates = found.length;
+      const direct: string[] = [];
+      const listed: string[] = [];
+      const listings: string[] = [];
+      for (const url of found) {
+        if (isListingUrl(url)) listings.push(url);
+        else if (isEventPage(url)) direct.push(url);
+        else run.skipped++; // a form, or a ticketing site's page that isn't an event (donate, sponsor, a project)
+      }
+      // A listing page isn't one event: open it and take each event it links to.
+      for (const url of listings.slice(0, MAX_LISTINGS)) {
+        const page = await getPage(url);
+        if (!page) { run.rejected++; continue; }
+        run.listings!++;
+        listed.push(...eventLinksIn(page.html, page.url));
+      }
+      run.skipped += Math.max(0, listings.length - MAX_LISTINGS);
+      // Take turns between search results and events from listing pages, so both get read within the cap.
+      const events = new Set<string>();
+      for (let i = 0; i < Math.max(direct.length, listed.length); i++) {
+        if (direct[i]) events.add(direct[i]);
+        if (listed[i]) events.add(listed[i]);
+      }
+
+      const toRead: string[] = [];
+      for (const url of events) {
         const id = leadIdFor(url);
-        if ((await getItem("leads", id)) || (await runs().get(`rejected/${id}`)) !== null || read >= MAX_READ) { run.skipped++; continue; }
-        read++;
+        if ((await getItem("leads", id)) || (await runs().get(`rejected/${id}`)) !== null || toRead.length >= MAX_READ) run.skipped++;
+        else toRead.push(url);
+      }
+      await inBatches(toRead, AT_ONCE, async (url) => {
+        const id = leadIdFor(url);
         let lead: Lead | null;
         try {
           lead = await readLead(url, "search", now);
@@ -109,16 +262,17 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
           // Couldn't open it: not a verdict on the page, so it's tried again next run.
           console.error(`leads: couldn't read ${url}:`, (e as Error).message);
           run.rejected++;
-          continue;
+          return;
         }
-        if (!lead) {
-          run.rejected++;
-          await runs().setJSON(`rejected/${id}`, { url, at: now.toISOString() });
-          continue;
+        if (!lead || (!lead.contactEmail && !lead.contactPhone)) {
+          if (lead) run.noContact!++;
+          else run.rejected++;
+          await runs().setJSON(`rejected/${id}`, { url, at: now.toISOString(), why: lead ? "no contact" : "not an upcoming event" });
+          return;
         }
         await putItem("leads", lead);
         run.saved++;
-      }
+      });
     }
     await matchLeads(site, now);
   } catch (e) {
@@ -219,6 +373,7 @@ export function seedLeads(at = new Date()): Lead[] {
       id: leadIdFor("https://hack.nyueeg.org/"), kind: "hackathon", name: "eeg/hack", url: "https://hack.nyueeg.org/", foundAt, foundBy: "search",
       startsAt: "2026-12-11T18:00:00-05:00", endsAt: "2026-12-13T13:00:00-05:00", place: "837 Washington St, New York, NY", headcount: 150,
       meals: [{ label: "Breakfast", at: "2026-12-13T09:00:00-05:00" }], organizer: "NYU EEG", contactEmail: "eeg@stern.nyu.edu",
+      contactSource: { url: "https://hack.nyueeg.org/", how: "event page", checkedAt: "2026-12-12T22:00:00-05:00" },
       summary: "A weekend hackathon for 150 student builders at Bilt's NYC office, Dec 11–13. Breakfast Sunday at 9am before judging.", score: 0.6,
       status: "found", matches: [],
     });

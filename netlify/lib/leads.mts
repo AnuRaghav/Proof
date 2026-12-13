@@ -72,7 +72,11 @@ export type ExtractedLead = {
   likelihood: number;
 };
 
-const isDate = (s?: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
+/** "2027-05-31" or "2027-05-31T10:00:00-04:00" (String's extractor returns both) → the date, and the time if given. */
+const splitDate = (s?: string | null): { date?: string; time?: string } => {
+  const m = s?.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/);
+  return m ? { date: m[1], time: m[2] } : {};
+};
 const isTime = (s?: string | null): s is string => Boolean(s && /^\d{2}:\d{2}$/.test(s));
 const clean = (s?: string | null, max = 160) => {
   const t = s?.replace(/\s+/g, " ").trim();
@@ -91,8 +95,11 @@ const mealName = (label: string) => label.trim().replace(/^\w/, (c) => c.toUpper
 export function buildLead(url: string, x: ExtractedLead, now = new Date(), foundBy: Lead["foundBy"] = "search", pageText?: string): Lead | null {
   if (!x.isUpcomingEvent) return null;
   const today = nyDate(now);
-  const start = isDate(x.startDate) ? x.startDate : undefined;
-  const end = isDate(x.endDate) && (!start || x.endDate >= start) ? x.endDate : start;
+  const s0 = splitDate(x.startDate);
+  const e0 = splitDate(x.endDate);
+  const start = s0.date;
+  const end = e0.date && (!start || e0.date >= start) ? e0.date : start;
+  const startTime = isTime(x.startTime) ? x.startTime : s0.time;
   if (end && end < today) return null;
   // A search result with no date can't be told apart from an old page; a pasted link is the owner's call.
   if (!start && foundBy === "search") return null;
@@ -101,11 +108,17 @@ export function buildLead(url: string, x: ExtractedLead, now = new Date(), found
     .map((m): Lead["meals"][number] | null => {
       const label = clean(m.label, 40);
       if (!label) return null;
-      const date = isDate(m.date) ? m.date : undefined;
-      const time = isTime(m.time) ? m.time : MEAL_TIME[label.toLowerCase()] ?? "12:00";
+      const { date, time: inDate } = splitDate(m.date);
+      const time = isTime(m.time) ? m.time : (inDate ?? MEAL_TIME[label.toLowerCase()] ?? "12:00");
       return date ? { label: mealName(label), at: nyTime(date, time) } : { label: mealName(label) };
     })
     .filter((m): m is Lead["meals"][number] => m !== null && (!m.at || Date.parse(m.at) > now.getTime()));
+
+  // No meal times on the page, but "Business Breakfast" in the name: that's the meal, on the first day.
+  if (!meals.length) {
+    const named = `${x.name ?? ""} ${x.summary ?? ""}`.match(/\b(breakfast|brunch|lunch|dinner)\b/i)?.[1].toLowerCase();
+    if (named) meals.push(start ? { label: mealName(named), at: nyTime(start, startTime ?? MEAL_TIME[named]) } : { label: mealName(named) });
+  }
 
   const email = clean(x.contactEmail, 120)?.toLowerCase();
   const emailOk = email && EMAIL.test(email) && !/\.(png|jpe?g|gif|svg|webp)$/.test(email) && (!pageText || pageText.toLowerCase().includes(email));
@@ -120,7 +133,7 @@ export function buildLead(url: string, x: ExtractedLead, now = new Date(), found
     url,
     foundAt: now.toISOString(),
     foundBy,
-    startsAt: start ? nyTime(start, isTime(x.startTime) ? x.startTime : "09:00") : undefined,
+    startsAt: start ? nyTime(start, startTime ?? "09:00") : undefined,
     endsAt: end ? nyTime(end, "23:00") : undefined,
     place: clean(x.place, 120),
     headcount,
@@ -276,14 +289,20 @@ export function checkLead(lead: Lead, business: Business, now = new Date()): Lea
       if (strict && miles > reach) return fail(`${miles} mi away`);
       warnings.push(`${miles} mi away, outside your ${business.deliveryRadiusMiles} mi delivery radius: offer pickup or a delivery fee`);
     } else reasons.push(`${miles} mi away`);
-  } else warnings.push("Couldn't tell where it is from the page");
+  } else {
+    // A find String can't place may be anywhere (Syracuse, Sydney): only a pasted link is the owner's call.
+    if (strict) return fail("couldn't tell where it is");
+    warnings.push("Couldn't tell where it is from the page");
+  }
 
   if (lead.headcount) reasons.push(`about ${lead.headcount} people`);
   else warnings.push(`No headcount on the page: the quote assumes ${DEFAULT_HEADCOUNT}`);
   if (lead.contactEmail) reasons.push(`public email: ${lead.contactEmail}`);
-  else warnings.push("No email on the page: contact them through their page");
+  if (lead.contactPhone) reasons.push(`phone: ${lead.contactPhone}`);
+  if (!lead.contactEmail && !lead.contactPhone) warnings.push("No email or phone found: contact them through their page");
+  else if (!lead.contactEmail) warnings.push("No email found: call them, and use the email as your notes");
 
-  const score = Math.round(lead.score * (shortNotice ? 0.7 : 1) * (lead.contactEmail ? 1 : 0.7) * (warnings.length > 3 ? 0.8 : 1) * 100) / 100;
+  const score = Math.round(lead.score * (shortNotice ? 0.7 : 1) * (lead.contactEmail ? 1 : lead.contactPhone ? 0.85 : 0.7) * (warnings.length > 3 ? 0.8 : 1) * 100) / 100;
   return { ok: true, match: { businessId: business.id, score, reasons, ...(warnings.length && { warnings }) }, meal, miles, shortNotice };
 }
 
@@ -357,3 +376,148 @@ export const leadExpired = (lead: Lead, now = new Date()) => {
   const ends = lead.endsAt ?? lead.startsAt;
   return Boolean(ends && Date.parse(ends) < now.getTime());
 };
+
+// ---- Listing pages (one page, many events) ----
+// A listing page (Eventbrite's /d/ pages, "?page=2", Luma's city pages) isn't one event: reading it as a lead
+// picks an event at random. Instead the run opens it and reads each single-event page it links to.
+
+const LISTING_URL = [
+  /eventbrite\.[a-z.]+\/d\//i,
+  /eventbrite\.[a-z.]+\/b\//i,
+  /[?&]page=\d+/i,
+  /(lu\.ma|luma\.com)\/(discover|explore|nyc|new-york|sf|la|boston|calendar)(\/|$|\?)/i,
+  /runsignup\.com\/Races(\/|\?|$)/i,
+  /meetup\.com\/find\//i,
+  /devpost\.com\/hackathons/i,
+  /allevents\.in\//i,
+];
+/** Sign-up forms and log-ins: not an event's page, nothing to read. */
+const FORM_URL = [/runsignup\.com\/Race\/Register/i, /\/(register|checkout|signin|sign-in|login|log-in)(\/|\?|$)/i];
+/** Pages that are about one event. */
+const EVENT_URL = [
+  /^https?:\/\/(www\.)?eventbrite\.[a-z.]+\/e\/[\w-]+/i,
+  /^https?:\/\/(lu\.ma|luma\.com)\/(?!(discover|explore|signin|login|create|pricing|home|calendar|user|u|nyc|new-york|sf|la|boston|about|terms|privacy|ios|android)(\/|$|\?))[\w.-]{5,60}\/?$/i,
+  /^https?:\/\/(www\.)?runsignup\.com\/Race\/[A-Z]{2}\/[\w-]+\/[\w-]+\/?$/i,
+  /^https?:\/\/(www\.)?meetup\.com\/[\w-]+\/events\/\d+/i,
+  /^https?:\/\/[\w-]+\.devpost\.com\/?$/i,
+];
+
+export const isListingUrl = (url: string) => LISTING_URL.some((re) => re.test(url));
+/** Ticketing and event sites: their own pages show the platform's support line, not the organiser's. */
+export const onPlatform = (url: string) => /(^|\.)(eventbrite\.[a-z.]+|lu\.ma|luma\.com|runsignup\.com|meetup\.com|devpost\.com)$/i.test(new URL(url).hostname.replace(/^www\./, ""));
+/** One event's own page on a ticketing site (query string ignored). */
+export const isEventUrl = (url: string) => EVENT_URL.some((re) => re.test(url.replace(/[?#].*$/, "")));
+/** Worth reading as one event: an event page on a ticketing site, or any page elsewhere that isn't a listing or a form. */
+export const isEventPage = (url: string) => !isFormUrl(url) && !isListingUrl(url) && (!onPlatform(url) || isEventUrl(url));
+export const isFormUrl = (url: string) => FORM_URL.some((re) => re.test(url));
+
+/** Every link on a page, made absolute, without #fragments, each once. */
+export function linksIn(html: string, base: string): { url: string; text: string }[] {
+  const out = new Map<string, string>();
+  for (const m of html.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    try {
+      const u = new URL(decodeEntities(m[1]), base);
+      if (!/^https?:$/.test(u.protocol)) continue;
+      u.hash = "";
+      const url = u.toString();
+      if (!out.has(url)) out.set(url, htmlToText(m[2]).slice(0, 80));
+    } catch {}
+  }
+  return [...out].map(([url, text]) => ({ url, text }));
+}
+
+/** The single-event pages a listing page links to (query strings dropped), at most `max`. */
+export function eventLinksIn(html: string, base: string, max = 20): string[] {
+  const seen = new Set<string>();
+  for (const { url } of linksIn(html, base)) {
+    const clean = url.replace(/\?.*$/, "");
+    if (EVENT_URL.some((re) => re.test(clean)) && !isListingUrl(clean) && !isFormUrl(clean)) seen.add(clean);
+    if (seen.size >= max) break;
+  }
+  return [...seen];
+}
+
+// ---- Contact details ----
+// A lead String found is kept only with an email or phone number that is printed on a page about the event
+// or its organiser (see lead-run.mts, findContact). Nothing is guessed or made up from a name.
+
+const JUNK_EMAIL = /(^|[.@])(example|sentry|wixpress|sentry-next|domain|email|yourdomain|yoursite|test)\.|^(no-?reply|do-?not-?reply|noreply|mailer-daemon|postmaster|abuse|privacy|legal|dmca|unsubscribe|bounce)[@+]|^(you|your|name|user|someone|first\.last|firstname|john\.?doe|jane\.?doe)@|\.(png|jpe?g|gif|svg|webp|css|js)$|@\dx\b/i;
+/** Ticketing and platform addresses: not the organiser. */
+const PLATFORM_EMAIL = /@(eventbrite|evbuc|luma|lu\.ma|runsignup|meetup|devpost|google|facebook|instagram|apple|microsoft|cloudflare|squarespace|wix|godaddy)\./i;
+
+/** Emails shown on a page (mailto links and text), junk and platform addresses dropped. */
+export function emailsIn(html: string): string[] {
+  const found = new Set<string>();
+  const add = (e: string) => {
+    const email = decodeURIComponent(e).toLowerCase().replace(/^mailto:/, "").replace(/[.,;:]+$/, "");
+    if (/^[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}$/.test(email) && !JUNK_EMAIL.test(email) && !PLATFORM_EMAIL.test(email)) found.add(email);
+  };
+  for (const m of html.matchAll(/mailto:([^"'?\s>]+)/gi)) add(m[1]);
+  for (const m of htmlToText(html).matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi)) add(m[0]);
+  return [...found];
+}
+
+/** A US number that can exist: area code and exchange don't start with 0 or 1, and not a 555-01xx film number. */
+export function validPhone(raw: string): string | undefined {
+  let d = raw.replace(/\D/g, "");
+  if (d.length === 11 && d[0] === "1") d = d.slice(1);
+  if (d.length !== 10 || !/^[2-9]\d\d[2-9]\d{6}$/.test(d)) return undefined;
+  if (/^\d{3}555(01\d\d)$/.test(d) || /(\d)\1{6}/.test(d)) return undefined;
+  // Toll-free numbers are companies' support lines (the ticketing site's, a sponsor's), not a local organiser.
+  if (/^8(00|33|44|55|66|77|88)/.test(d)) return undefined;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}
+
+/** Phone numbers shown on a page (tel: links, and written like "(914) 555-1234" or "914-555-1234"). */
+export function phonesIn(html: string): string[] {
+  const found = new Set<string>();
+  for (const m of html.matchAll(/tel:([+\d\s().-]{10,20})/gi)) { const p = validPhone(m[1]); if (p) found.add(p); }
+  for (const m of htmlToText(html).matchAll(/(?<![\d-])(?:\+?1[\s.-]?)?\(?([2-9]\d\d)\)?[\s.-]?([2-9]\d\d)[\s.-](\d{4})(?![\d-])/g)) {
+    const p = validPhone(`${m[1]}${m[2]}${m[3]}`);
+    if (p) found.add(p);
+  }
+  return [...found];
+}
+
+/** Ticketing, social and asset hosts: never the organiser's own website. */
+const NOT_A_WEBSITE = /(^|\.)(lu\.ma|goo\.gl|youtu\.be|bit\.ly|linktr\.ee|fb\.com|x\.com|t\.co)$|eventbrite|evbuc|evbstatic|luma|runsignup|meetup|devpost|google|gstatic|facebook|instagram|twitter|tiktok|youtube|linkedin|apple\.com|spotify|cloudflare|zoom\.us|mapbox|openstreetmap|w3\.org|schema\.org|wikipedia|stripe|paypal|venmo|amazonaws|cloudfront|jsdelivr|unpkg|typekit|fonts\./i;
+
+/** Where an event page says who runs it: organiser profiles on the ticketing site, then outside websites. */
+export function organizerLinksIn(html: string, base: string): { profiles: string[]; websites: string[] } {
+  const profiles = new Set<string>();
+  const websites = new Set<string>();
+  const baseHost = new URL(base).hostname.replace(/^www\./, "");
+  for (const { url } of linksIn(html, base)) {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+    if (/eventbrite\.[a-z.]+$/.test(host) && /^\/o\/[\w-]+/.test(u.pathname)) profiles.add(`${u.origin}${u.pathname}`);
+    else if (/^(lu\.ma|luma\.com)$/.test(host) && /^\/(user|u)\/[\w-]+/.test(u.pathname)) profiles.add(`${u.origin}${u.pathname}`);
+    else if (/meetup\.com$/.test(host) && /^\/[\w-]+\/?$/.test(u.pathname) && !/^\/(find|topics|cities|apps|about|help|lp)\b/.test(u.pathname)) profiles.add(`${u.origin}${u.pathname}`);
+    else if (host !== baseHost && !NOT_A_WEBSITE.test(host) && !/\.(png|jpe?g|gif|svg|webp|css|js|ico|pdf|webmanifest)$/i.test(u.pathname)) websites.add(`${u.origin}/`);
+  }
+  return { profiles: [...profiles].slice(0, 2), websites: [...websites].slice(0, 3) };
+}
+
+/** Same-site links to a contact or about page. */
+export function contactLinksIn(html: string, base: string): string[] {
+  const host = new URL(base).hostname;
+  return linksIn(html, base)
+    .filter(({ url, text }) => new URL(url).hostname === host && /contact|about|connect|reach|get-in-touch/i.test(`${new URL(url).pathname} ${text}`))
+    .map(({ url }) => url)
+    .slice(0, 2);
+}
+
+/** Does this page talk about this event or its organiser? Contact details only count from such a page. */
+export function mentions(text: string, lead: Pick<Lead, "name" | "organizer" | "url">, pageUrl: string): boolean {
+  if (new URL(pageUrl).hostname.replace(/^www\./, "") === new URL(lead.url).hostname.replace(/^www\./, "") && !/eventbrite|luma|lu\.ma|meetup|runsignup|devpost/i.test(new URL(lead.url).hostname)) return true;
+  const t = text.toLowerCase();
+  const named = (s?: string) => Boolean(s && s.trim().length >= 4 && t.includes(s.trim().toLowerCase()));
+  return named(lead.name) || named(lead.organizer);
+}
+
+/** The email most likely to reach the organiser: on their own domain, then a general inbox, then the first. */
+export function bestEmail(emails: string[], site?: string): string | undefined {
+  const host = site ? new URL(site).hostname.replace(/^www\./, "") : "";
+  const score = (e: string) => (host && e.endsWith(`@${host}`) ? 2 : 0) + (/^(info|hello|contact|events?|team|office|admin|catering|race|director)@/.test(e) ? 1 : 0);
+  return [...emails].sort((a, b) => score(b) - score(a))[0];
+}

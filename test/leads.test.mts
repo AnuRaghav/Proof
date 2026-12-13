@@ -1,8 +1,11 @@
 // Leads (docs/feature-leads.md): reading event pages, checking leads and drafting the offer email.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildLead, checkLead, draftLeadEmail, leadExpired, leadIdFor, matchLead, readEventPage, type ExtractedLead } from "../netlify/lib/leads.mts";
-import { seedLeads } from "../netlify/lib/lead-run.mts";
+import { findContact, readLead, seedLeads, type ContactDeps, type Page } from "../netlify/lib/lead-run.mts";
+import {
+  bestEmail, buildLead, checkLead, draftLeadEmail, emailsIn, eventLinksIn, htmlToText, isEventPage, isFormUrl, isListingUrl, leadExpired, leadIdFor,
+  matchLead, mentions, organizerLinksIn, phonesIn, readEventPage, validPhone, type ExtractedLead,
+} from "../netlify/lib/leads.mts";
 import { BAKERY_ID, SUSHI_ID, buildSeed } from "../netlify/lib/seed.mts";
 
 const now = new Date("2026-12-12T23:30:00-05:00"); // Saturday night, during the hackathon
@@ -68,6 +71,13 @@ test("an email that isn't on the page is dropped, never guessed", () => {
   assert.equal(buildLead("https://hack.nyueeg.org/", { ...x, contactEmail: "not an email" }, now, "search")!.contactEmail, undefined);
 });
 
+test("dates with times, as String's extractor returns them, are read", () => {
+  const lead = buildLead("https://dw.test/", { isUpcomingEvent: true, name: "DeveloperWeek New York 2027 Hackathon", startDate: "2027-05-31T10:00:00-04:00", endDate: "2027-06-17T16:00:00-04:00", meals: [{ label: "Lunch", date: "2027-05-31T12:30:00-04:00" }], likelihood: 0.8 }, now, "search");
+  assert.equal(lead?.startsAt, "2027-05-31T10:00:00-04:00");
+  assert.equal(lead?.endsAt, "2027-06-17T23:00:00-04:00");
+  assert.deepEqual(lead?.meals, [{ label: "Lunch", at: "2027-05-31T12:30:00-04:00" }]);
+});
+
 test("finished events and undated search results aren't leads", () => {
   const x = readEventPage(HACK_PAGE);
   assert.equal(buildLead("https://a.test/", x, new Date("2026-12-20T12:00:00Z")), null, "over");
@@ -89,6 +99,19 @@ test("a small event far away isn't offered from a search, but is from a pasted l
   const small = { ...hackLead(), headcount: 30 };
   assert.equal(checkLead(small, bakery, now).ok, false);
   assert.equal(checkLead({ ...small, foundBy: "link" }, bakery, now).ok, true);
+});
+
+test("a find String can't place isn't offered; a pasted link is, with a warning", () => {
+  const nowhere = { ...hackLead(), place: undefined, name: "Ugly Sweater Bar Crawl", summary: "Bar crawl with prizes" };
+  assert.equal(checkLead(nowhere, bakery, now).ok, false);
+  const pasted = checkLead({ ...nowhere, foundBy: "link" }, bakery, now);
+  assert.ok(pasted.ok && pasted.match.warnings!.includes("Couldn't tell where it is from the page"));
+});
+
+test("a meal named in the event's title counts when the page has no schedule", () => {
+  const lead = buildLead("https://wca.test/", { isUpcomingEvent: true, name: "WCA Annual Business Breakfast", startDate: "2027-01-21T07:30:00-05:00", place: "White Plains", meals: [], likelihood: 0.6 }, now, "search")!;
+  assert.deepEqual(lead.meals, [{ label: "Breakfast", at: "2027-01-21T07:30:00-05:00" }]);
+  assert.equal(checkLead(lead, sushi, now).ok, false, "a sushi shop isn't offered a breakfast");
 });
 
 test("a shop that doesn't make breakfast isn't offered a breakfast-only event", () => {
@@ -131,4 +154,129 @@ test("demo leads match the bagel shop, are labelled sandbox, and expire after th
   for (const lead of leads) assert.ok(matchLead(lead, [bakery], orderUrl, now).length, `${lead.name} matches the bagel shop`);
   assert.equal(seedLeads(new Date("2026-12-14T12:00:00Z")).some((l) => l.url === "https://hack.nyueeg.org/"), false);
   assert.equal(leadExpired(hackLead(), new Date("2026-12-14T12:00:00Z")), true);
+});
+
+// ---- Listing pages and contact details ----
+
+test("listing pages and forms are told apart from single-event pages", () => {
+  assert.ok(isListingUrl("https://www.eventbrite.com/d/ny--white-plains/events--this-month/"));
+  assert.ok(isListingUrl("https://www.eventbrite.com/d/united-states--new-york/westchester-county/?page=37"));
+  assert.ok(isListingUrl("https://luma.com/nyc"));
+  assert.ok(!isListingUrl("https://www.eventbrite.com/e/wca-annual-business-breakfast-tickets-2005725282312"));
+  assert.ok(!isListingUrl("https://luma.com/cqpnjuta"));
+  assert.ok(isFormUrl("https://runsignup.com/Race/Register?raceId=121117&fundraiserTeamId=3477324"));
+  assert.ok(!isFormUrl("https://runsignup.com/Race/NY/DobbsFerry/DobbsFerryHolidayHustle5k"));
+  // On ticketing sites only event pages are read: not donations, sponsors or project pages.
+  assert.ok(isEventPage("https://runsignup.com/Race/NY/DobbsFerry/DobbsFerryHolidayHustle5k"));
+  assert.ok(!isEventPage("https://runsignup.com/Race/121117/Donate/ZhHHZQgnFzVQ8qf2"));
+  assert.ok(!isEventPage("https://devpost.com/software/qsl"));
+  assert.ok(isEventPage("https://uxc-fall-2026-design-a-thon.devpost.com/"));
+  assert.ok(isEventPage("https://luma.com/hr-hack-nyc-2.0?utm_source=x"));
+  assert.ok(isEventPage("https://hack.nyueeg.org/"), "an event's own site");
+});
+
+test("a ticketing site's phone number is never taken as the organiser's", async () => {
+  const lead = { ...hackLead(), name: "Winter Dash 5K", organizer: undefined, url: "https://runsignup.com/Race/NY/Ardsley/WinterDash" };
+  const p: Page = { url: lead.url, html: "Winter Dash 5K. Questions? Call RunSignup at (843) 555-2000 or (914) 693-2000.", text: "Winter Dash 5K. Questions? Call RunSignup at (843) 555-2000 or (914) 693-2000." };
+  assert.equal(await findContact(lead, p, deps()), null);
+});
+
+test("a listing page yields each event it links to, once, without query strings", () => {
+  const html = `<a href="/e/breakfast-club-tickets-123?aff=ebdssbdestsearch">A</a>
+    <a href="https://www.eventbrite.com/e/breakfast-club-tickets-123">A again</a>
+    <a href="https://www.eventbrite.com/e/5k-fun-run-tickets-456#tickets">B</a>
+    <a href="https://www.eventbrite.com/d/ny--ardsley/events/?page=2">next page</a>
+    <a href="https://luma.com/cqpnjuta">C</a> <a href="https://luma.com/discover">discover</a>
+    <a href="https://runsignup.com/Race/NY/Ardsley/WinterDash">D</a> <a href="https://runsignup.com/Race/Register?raceId=1">form</a>`;
+  assert.deepEqual(eventLinksIn(html, "https://www.eventbrite.com/d/ny--ardsley/events/"), [
+    "https://www.eventbrite.com/e/breakfast-club-tickets-123",
+    "https://www.eventbrite.com/e/5k-fun-run-tickets-456",
+    "https://luma.com/cqpnjuta",
+    "https://runsignup.com/Race/NY/Ardsley/WinterDash",
+  ]);
+});
+
+test("emails and phone numbers are read from pages, and junk is dropped", () => {
+  const html = `<a href="mailto:Info@RiverRunners.org?subject=hi">Email us</a> race@riverrunners.org
+    noreply@riverrunners.org you@example.com support@eventbrite.com logo@2x.png
+    <a href="tel:+1-914-555-0142">call</a> Call (914) 693-2000 or 212-555-0100. Order #1234567890.`;
+  assert.deepEqual(emailsIn(html), ["info@riverrunners.org", "race@riverrunners.org"]);
+  assert.deepEqual(phonesIn(html), ["(914) 693-2000"], "555-01xx and order numbers aren't phones");
+  assert.equal(validPhone("1 (212) 123-4567"), undefined, "exchange can't start with 1");
+  assert.equal(validPhone("+1 914.948.5689"), "(914) 948-5689");
+  assert.equal(validPhone("(800) 283-7800"), undefined, "toll-free: a company's support line");
+  assert.equal(bestEmail(["jsmith@gmail.com", "info@riverrunners.org"], "https://riverrunners.org/"), "info@riverrunners.org");
+});
+
+test("organiser links: ticketing profiles and outside websites, never the platform's own sites", () => {
+  const html = `<a href="/o/westchester-county-association-25788747367">WCA</a>
+    <a href="https://www.westchester.org/">Website</a> <a href="https://www.facebook.com/TheWCA">fb</a>
+    <a href="https://www.eventbritecareers.com/">careers</a> <a href="https://cdn.evbstatic.com/x.png">img</a>`;
+  assert.deepEqual(organizerLinksIn(html, "https://www.eventbrite.com/e/x-123"), {
+    profiles: ["https://www.eventbrite.com/o/westchester-county-association-25788747367"],
+    websites: ["https://www.westchester.org/"],
+  });
+});
+
+test("contact details only count from a page about the event or organiser", () => {
+  const lead = { name: "Winter Dash 5K", organizer: "River Runners", url: "https://www.eventbrite.com/e/winter-dash-1" };
+  assert.ok(mentions("Join River Runners for coffee", lead, "https://riverrunners.org/"));
+  assert.ok(!mentions("Best pizza in town", lead, "https://pizza.example/"));
+  assert.ok(mentions("anything", { ...lead, url: "https://winterdash.org/" }, "https://winterdash.org/contact"), "the event's own site");
+});
+
+// A small web for the contact search: an Eventbrite event page with no contact, the organiser's profile,
+// their website, and its contact page.
+const WEB: Record<string, string> = {
+  "https://www.eventbrite.com/e/winter-dash-1": `<h1>Winter Dash 5K</h1> Organized by <a href="/o/river-runners-99">River Runners</a>`,
+  "https://www.eventbrite.com/o/river-runners-99": `River Runners <a href="https://riverrunners.org/">Website</a> <a href="https://www.facebook.com/rr">fb</a>`,
+  "https://riverrunners.org/": `<h1>River Runners</h1> <a href="/contact-us">Contact</a> <a href="/races">Races</a>`,
+  "https://riverrunners.org/contact-us": `River Runners, Dobbs Ferry. Email <a href="mailto:info@riverrunners.org">info@riverrunners.org</a> or call (914) 693-2000.`,
+  "https://unrelated.example/": `Pizza night! pizza@unrelated.example`,
+};
+const page = (url: string): Page | null => (WEB[url] ? { url, html: WEB[url], text: htmlToText(WEB[url]) } : null);
+const deps = (over: Partial<ContactDeps> = {}): ContactDeps & { opened: string[] } => {
+  const opened: string[] = [];
+  return { opened, getPage: async (u) => (opened.push(u), page(u)), searchUrls: async () => [], emailDomainWorks: async () => true, now, ...over };
+};
+const dash = { ...hackLead(), name: "Winter Dash 5K", organizer: "River Runners", url: "https://www.eventbrite.com/e/winter-dash-1", contactEmail: undefined };
+
+test("the contact search follows the organiser's profile to their website's contact page", async () => {
+  const d = deps();
+  const c = await findContact(dash, page(dash.url), d);
+  assert.deepEqual(c && { email: c.email, phone: c.phone, url: c.source.url, how: c.source.how }, {
+    email: "info@riverrunners.org", phone: "(914) 693-2000", url: "https://riverrunners.org/contact-us", how: "organiser's website",
+  });
+  assert.ok(!d.opened.some((u) => u.includes("facebook")), "social pages aren't opened");
+});
+
+test("an email whose domain doesn't accept mail is dropped; the phone still counts", async () => {
+  const c = await findContact(dash, page(dash.url), deps({ emailDomainWorks: async () => false }));
+  assert.equal(c?.email, undefined);
+  assert.equal(c?.phone, "(914) 693-2000");
+});
+
+test("a web search result only counts if it names the event or organiser", async () => {
+  const bare = { ...dash, url: "https://www.eventbrite.com/e/bare-2" };
+  WEB[bare.url] = "<h1>Winter Dash 5K</h1>";
+  assert.equal(await findContact(bare, page(bare.url), deps({ searchUrls: async () => ["https://unrelated.example/"] })), null);
+  const found = await findContact(bare, page(bare.url), deps({ searchUrls: async () => ["https://unrelated.example/", "https://riverrunners.org/contact-us"] }));
+  assert.equal(found?.source.how, "web search");
+  assert.equal(found?.email, "info@riverrunners.org");
+});
+
+test("a read lead carries only checked contact details", async () => {
+  WEB["https://hack.nyueeg.org/"] = HACK_PAGE;
+  const ok = await readLead("https://hack.nyueeg.org/", "search", now, deps());
+  assert.equal(ok?.contactEmail, "eeg@stern.nyu.edu");
+  assert.equal(ok?.contactSource?.how, "event page");
+  const bad = await readLead("https://hack.nyueeg.org/", "search", now, deps({ emailDomainWorks: async () => false }));
+  assert.equal(bad?.contactEmail, undefined, "the page's email is dropped when its domain doesn't take mail");
+});
+
+test("a phone-only lead matches, with a note to call", () => {
+  const check = checkLead({ ...hackLead(), contactEmail: undefined, contactPhone: "(914) 693-2000" }, bakery, now);
+  assert.ok(check.ok);
+  assert.ok(check.match.reasons.includes("phone: (914) 693-2000"));
+  assert.ok(check.match.warnings!.some((w) => /call them/.test(w)));
 });
