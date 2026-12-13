@@ -1,5 +1,5 @@
 // Track A owns this file. Where String looks for requests and what each source found (brief: "Sources").
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loaded, Page, Panel, Pill, SandboxTag } from "@/components/parts";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,8 @@ export function Sources() {
     try {
       await api.searchNow();
       toast.success("Searching now. New finds show here in a minute or two.");
-      // Background runs take a while; look again shortly.
-      setTimeout(sources.reload, 20_000);
-      setTimeout(sources.reload, 60_000);
+      // The run marks itself running within a few seconds; the page then refreshes until it ends.
+      setTimeout(sources.reload, 4_000);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -30,13 +29,23 @@ export function Sources() {
       about="Where String looks for people asking for catering, and what each place has found."
       action={<Button className="min-h-11" disabled={searching} onClick={searchNow}>{searching ? "Starting…" : "Search now"}</Button>}
     >
-      <Loaded state={sources}>{(s) => <SourcesBody s={s} />}</Loaded>
+      <Loaded state={sources}>{(s) => <SourcesBody s={s} onTick={sources.reload} />}</Loaded>
     </Page>
   );
 }
 
-function SourcesBody({ s }: { s: SourcesResponse }) {
+/** A run that started over 20 minutes ago and never finished has died (background functions stop at 15). */
+const isRunning = (run?: { running?: boolean; at: string }) => Boolean(run?.running && Date.now() - Date.parse(run.at) < 20 * 60_000);
+
+function SourcesBody({ s, onTick }: { s: SourcesResponse; onTick: () => void }) {
   const { business } = useBusiness();
+  const anyRunning = s.sources.some((src) => isRunning(src.lastRun));
+  // While a search runs, refresh every 10 seconds so results appear without reloading.
+  useEffect(() => {
+    if (!anyRunning) return;
+    const id = setInterval(onTick, 10_000);
+    return () => clearInterval(id);
+  }, [anyRunning, onTick]);
   return (
     <>
       {s.sandbox && (
@@ -49,7 +58,7 @@ function SourcesBody({ s }: { s: SourcesResponse }) {
           <Panel key={src.kind} className="flex flex-col gap-2 p-4 text-sm">
             <div className="flex items-center justify-between gap-2">
               <h2 className="m-0 text-base font-semibold">{src.label}</h2>
-              <Pill tone={src.on ? "done" : "neutral"}>{src.on ? "Searching" : "Off"}</Pill>
+              {isRunning(src.lastRun) ? <Pill tone="needs">Searching…</Pill> : <Pill tone={src.on ? "done" : "neutral"}>{src.on ? "On" : "Off"}</Pill>}
             </div>
             {src.note && <p className="m-0 text-xs text-ink-muted">{src.note}</p>}
             <dl className="m-0 grid grid-cols-3 gap-2 pt-1">
@@ -57,10 +66,13 @@ function SourcesBody({ s }: { s: SourcesResponse }) {
               <Stat label={`Matched ${business ? "you" : ""}`} value={src.matched} />
               <Stat label="Won" value={src.won} />
             </dl>
-            {src.lastRun && (
+            {src.lastRun && isRunning(src.lastRun) && <p className="m-0 text-xs text-ink-muted">Searching now, started {ago(src.lastRun.at)}. Results show here when it's done.</p>}
+            {src.lastRun && !isRunning(src.lastRun) && (
               <p className={`m-0 text-xs ${src.lastRun.error ? "text-up" : "text-ink-muted"}`}>
-                Last searched {ago(src.lastRun.at)}
-                {src.lastRun.error
+                {src.lastRun.running ? "Last search didn't finish. Started" : "Last searched"} {ago(src.lastRun.at)}
+                {src.lastRun.running
+                  ? "."
+                  : src.lastRun.error
                   ? `: failed (${src.lastRun.error})`
                   : `: ${src.lastRun.candidates} post${src.lastRun.candidates === 1 ? "" : "s"} checked, ${src.lastRun.saved} new request${src.lastRun.saved === 1 ? "" : "s"}`}
                 {src.lastRun.sandbox ? " (sandbox)" : ""}

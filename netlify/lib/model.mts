@@ -231,6 +231,8 @@ export type SearchRun = {
   saved: number;
   sandbox: boolean;
   error?: string;
+  /** True from the start of a run until it finishes; `at` is when it started. */
+  running?: boolean;
 };
 
 /** POST /api/message body: the owner's own message to a paying buyer, sent through Whop chat. */

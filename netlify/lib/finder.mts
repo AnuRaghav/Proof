@@ -25,6 +25,8 @@ export const sourcesToSearch = (): SourceKind[] =>
 
 export async function runSearch(source: SourceKind, now = new Date()): Promise<SearchRun> {
   const run: SearchRun = { source, at: now.toISOString(), candidates: 0, skipped: 0, rejected: 0, saved: 0, sandbox: isSandbox() };
+  // Mark it running so the Sources page can say "Searching…"; overwritten with the result below.
+  await runs().setJSON(source, { ...run, running: true });
   try {
     const posts = await searchSource(source);
     run.candidates = posts.length;
