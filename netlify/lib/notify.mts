@@ -4,11 +4,10 @@ import type { Business, CateringRequest } from "./model.mts";
 /**
  * Alert the owner that a request matched their business.
  *
- * To build (Track B): an in-app unread count on the Requests tab, web push if time allows, and a
- * Twilio text as a backup only when TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM are set.
- *
- * Sandbox: logs.
+ * The alert owners see is in the app: the Requests tab shows how many replies are waiting for them
+ * (worked out from the drafts, so nothing extra is stored). Texts by Twilio are not built: the team
+ * chose in-app only for the demo (2026-12-12). This logs, so a run's alerts show in the function log.
  */
 export async function alertOwner(business: Business, request: CateringRequest): Promise<void> {
-  console.log(`alertOwner (not built yet): ${business.name} has a new request ${request.id}`);
+  console.log(`alert: ${business.name} has a new request (${request.wants.food ?? "catering"}, ${request.source})`);
 }

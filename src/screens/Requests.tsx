@@ -12,18 +12,20 @@ import { api, type Business, type Decision, type RequestForBusiness } from "@/li
 import { useBusiness, useBusinessData } from "@/lib/business";
 import { money, whenNY } from "@/lib/format";
 import { spring } from "@/lib/motion";
+import { bySoonest, needsOwner, requestsChanged } from "@/lib/requests";
 import { cn } from "@/lib/utils";
 
-type Tab = "needs" | "approved" | "sent" | "declined";
+type Tab = "needs" | "approved" | "sent" | "closed";
 const tabs: { id: Tab; label: string }[] = [
   { id: "needs", label: "Needs you" },
   { id: "approved", label: "Approved" },
   { id: "sent", label: "Sent" },
-  { id: "declined", label: "Declined" },
+  { id: "closed", label: "Closed" },
 ];
+/** Closed: declined by the owner, or expired before they decided. */
 const tabOf = (r: RequestForBusiness): Tab => {
   const s = r.match.draft?.status;
-  return s === "approved" ? "approved" : s === "sent" ? "sent" : s === "declined" ? "declined" : "needs";
+  return s === "approved" ? "approved" : s === "sent" ? "sent" : needsOwner(r) ? "needs" : "closed";
 };
 
 export function Requests() {
@@ -40,10 +42,13 @@ export function Requests() {
               const waiting = list.filter((r) => tabOf(r) === "needs");
               const drafted = waiting.reduce((sum, r) => sum + (r.match.draft?.totalCents ?? 0), 0);
               const shown = list.filter((r) => tabOf(r) === tab);
+              if (tab === "needs") shown.sort(bySoonest);
               return (
                 <>
                   <p className="-mt-2 m-0 max-w-[62ch] text-[15px] text-ink-muted">
-                    {waiting.length === 0 ? (
+                    {list.length === 0 ? (
+                      <>No requests yet. String is searching public posts, NYC forums and the web; see <a href="#/sources">Sources</a>.</>
+                    ) : waiting.length === 0 ? (
                       "Nothing waiting. Proof keeps looking and will bring the next request here."
                     ) : (
                       <>
@@ -77,7 +82,7 @@ export function Requests() {
                     {shown.length === 0 ? (
                       <motion.div key={`empty-${tab}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <Panel className="flex flex-col items-start gap-1 p-6">
-                          <p className="m-0 font-semibold">{tab === "needs" ? "You're all caught up" : `Nothing ${tabs.find((t) => t.id === tab)!.label.toLowerCase()} yet`}</p>
+                          <p className="m-0 font-semibold">{tab === "needs" ? "You're all caught up" : tab === "closed" ? "Nothing closed yet" : `Nothing ${tabs.find((t) => t.id === tab)!.label.toLowerCase()} yet`}</p>
                           <p className="m-0 text-sm text-ink-muted">{tab === "needs" ? "New requests show up here as soon as Proof matches them to the shop." : "Requests move here as you act on them."}</p>
                         </Panel>
                       </motion.div>
@@ -104,6 +109,7 @@ function RequestCard({ item: { request, match }, business, onChange }: { item: R
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const draft = match.draft;
+  const expired = request.status === "expired" && draft?.status === "drafted";
   const [text, setText] = useState(draft?.message ?? "");
   const menu = (id: string) => business.menu.find((m) => m.id === id);
   const storyLeft = request.source === "social_story" ? 24 - (Date.now() - Date.parse(request.postedAt)) / 3_600_000 : null;
@@ -120,6 +126,7 @@ function RequestCard({ item: { request, match }, business, onChange }: { item: R
       if (action === "sent") toast.success("Marked as sent.");
       setEditing(false);
       onChange();
+      requestsChanged();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -157,9 +164,13 @@ function RequestCard({ item: { request, match }, business, onChange }: { item: R
           <section aria-label="Your reply" className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface-1 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold">Reply from {business.name}</span>
-              <Pill tone={draft.status === "drafted" ? "needs" : draft.status === "declined" ? "neutral" : "done"}>
-                {draft.status === "drafted" ? "Draft" : draft.status}
-              </Pill>
+              {expired ? (
+                <Pill tone="neutral">Expired</Pill>
+              ) : (
+                <Pill tone={draft.status === "drafted" ? "needs" : draft.status === "declined" ? "neutral" : "done"}>
+                  {draft.status === "drafted" ? "Draft" : draft.status[0].toUpperCase() + draft.status.slice(1)}
+                </Pill>
+              )}
             </div>
             {editing ? (
               <textarea
@@ -192,7 +203,13 @@ function RequestCard({ item: { request, match }, business, onChange }: { item: R
           </section>
         )}
 
-        {draft?.status === "drafted" && (
+        {expired && (
+          <p className="m-0 flex items-center gap-2 text-sm text-ink-muted">
+            <HugeiconsIcon icon={Clock01Icon} className="size-4" /> Expired: {request.source === "social_story" ? "the story is gone" : "the event has passed"}. Nothing was sent.
+          </p>
+        )}
+
+        {draft?.status === "drafted" && !expired && (
           <div className="flex flex-wrap items-center gap-2">
             {editing ? (
               <>

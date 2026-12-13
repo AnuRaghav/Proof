@@ -38,6 +38,7 @@ export default async (req: Request) => {
     draft.message = message;
   } else if (action === "approve") {
     if (draft.status !== "drafted") return refuse(`This draft is already ${draft.status}`);
+    if (request.status === "expired") return refuse("This request has expired: the event or the story has gone");
     draft.paymentUrl = (await createCheckout(draft, business)).url;
     Object.assign(draft, { status: "approved", approvedBy: "app", decidedAt: now });
   } else if (action === "decline") {

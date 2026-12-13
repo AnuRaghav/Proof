@@ -51,15 +51,15 @@ Prompt "Track A" in `BUILD_PLAN.md`. Built by Zach on `main`; see `docs/handoff/
 
 ## 2. Matching and approval (Track B) — Evan
 
-Branch `track-b-match`, prompt "Track B" in `BUILD_PLAN.md`.
+Built by Zach on `main`; see `docs/handoff/track-b.md`. Replies are templates in code; alerts are in the app only.
 
-- [ ] `match.mts`: hard checks in code (makes that food, delivery radius, notice, blocked dates, minimum order), ranking, reasons and warnings.
-- [ ] `draft.mts`: a short reply from the business; items, quantities and price come from code.
-- [ ] `match-background.mts`: match "found" requests, save drafts, alert the owner.
-- [ ] `requests.mts` and `decide.mts`: approve / edit / decline. On approve, call `createCheckout` (Zach's `whop.mts`; the stub works until it's done).
-- [ ] **Requests** home screen: source, story countdown, why it matched, warnings, draft, Approve / Edit / Decline, then "Copy reply and open post".
-- [ ] In-app alert count on the Requests tab. Twilio "YES" by text only if time allows.
-- [ ] Tests in `test/match.test.mts`, including the three demo requests.
+- [x] `match.mts`: hard checks in code (makes that food, delivery radius, notice, blocked dates, minimum order), ranking, reasons and warnings.
+- [x] `draft.mts`: a short reply from the business; items, quantities and price come from code.
+- [x] `match-background.mts`: match "found" requests, save drafts, alert the owner.
+- [x] `requests.mts` and `decide.mts`: approve / edit / decline. On approve, call `createCheckout` (Zach's `whop.mts`; the stub works until it's done).
+- [x] **Requests** home screen: source, story countdown, why it matched, warnings, draft, Approve / Edit / Decline, then "Copy reply and open post".
+- [x] In-app alert count on the Requests tab. (Twilio texts: not built; the team chose in-app only.)
+- [x] Tests in `test/match.test.mts`, including the three demo requests.
 
 ## 3. Businesses and payments (Track C) — Zach
 

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
 import { spring } from "@/lib/motion";
 import { useBusiness } from "@/lib/business";
+import { useWaitingCount } from "@/lib/requests";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -59,8 +60,20 @@ export function BusinessSwitcher({ className }: { className?: string }) {
   );
 }
 
+/** The number of replies waiting, on the Requests tab. */
+function Badge({ count, className }: { count: number; className?: string }) {
+  if (!count) return null;
+  return (
+    <span className={cn("num inline-flex min-w-5 items-center justify-center rounded-full bg-up px-1.5 text-[11px] font-bold leading-5 text-background", className)}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 export function Shell({ route, children }: { route: string; children: ReactNode }) {
   const { business } = useBusiness();
+  const waiting = useWaitingCount();
+  const label = (item: NavItem) => (item.href === "/" && waiting ? `${item.label}, ${waiting} waiting` : undefined);
   const subtitle = business ? `${business.name}${business.sandbox ? " · Sandbox" : ""}` : "Loading…";
   return (
     <div className="relative min-h-dvh md:flex">
@@ -80,6 +93,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
                 key={item.href}
                 href={`#${item.href}`}
                 aria-current={active ? "page" : undefined}
+                aria-label={label(item)}
                 className={cn(
                   "relative flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-sm text-foreground no-underline transition-colors duration-[var(--dur-micro)]",
                   active ? "font-semibold text-on-ink" : "hover:bg-accent",
@@ -88,6 +102,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
                 {active && <motion.span layoutId="nav-desktop" transition={spring.snappy} className="absolute inset-0 rounded-[10px] bg-ink" />}
                 <HugeiconsIcon icon={item.icon} className="relative size-[18px]" />
                 <span className="relative">{item.label}</span>
+                {item.href === "/" && <Badge count={waiting} className="relative ml-auto" />}
               </a>
             );
           })}
@@ -111,13 +126,17 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
                 key={item.href}
                 href={`#${item.href}`}
                 aria-current={active ? "page" : undefined}
+                aria-label={label(item)}
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-0.5 rounded-[23px] text-[11px] no-underline",
                   active ? "font-bold text-foreground" : "font-medium text-ink-muted",
                 )}
               >
                 {active && <motion.span layoutId="nav-phone" transition={spring.snappy} className="absolute inset-0 rounded-[23px] bg-surface-3" />}
-                <HugeiconsIcon icon={item.icon} className="relative size-5" />
+                <span className="relative">
+                  <HugeiconsIcon icon={item.icon} className="size-5" />
+                  {item.href === "/" && <Badge count={waiting} className="absolute -top-1.5 left-3.5" />}
+                </span>
                 <span className="relative">{item.short ?? item.label}</span>
               </a>
             );
