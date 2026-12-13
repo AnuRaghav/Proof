@@ -3,7 +3,8 @@
 import type { Config } from "@netlify/functions";
 import { decide } from "../lib/decisions.mts";
 import type { CateringRequest } from "../lib/model.mts";
-import { HELP, businessForPhone, canReceive, codeFor, describe, parseCommand, twiml, validSignature } from "../lib/sms.mts";
+import { buyerLink } from "../lib/buyer-texts.mts";
+import { HELP, businessForPhone, canReceive, codeFor, describe, parseCommand, samePhone, twiml, validSignature } from "../lib/sms.mts";
 import { listItems } from "../lib/store.mts";
 
 const answer = (text: string) => new Response(twiml(text), { headers: { "Content-Type": "text/xml" } });
@@ -17,8 +18,20 @@ export default async (req: Request) => {
   const urls = [req.url, process.env.URL && `${process.env.URL}/api/sms`].filter(Boolean) as string[];
   if (!urls.some((u) => validSignature(process.env.TWILIO_AUTH_TOKEN!, signature, u, params))) return new Response("Invalid signature", { status: 403 });
 
-  const business = businessForPhone(await listItems("businesses"), params.From ?? "");
-  if (!business) return answer("This number isn't set up for Proof. Add your phone in Proof's Setup to approve replies by text.");
+  const businesses = await listItems("businesses");
+  const business = businessForPhone(businesses, params.From ?? "");
+  if (!business) {
+    // A buyer answering an order text: point them at their order's chat, where the shop reads replies.
+    const order = (await listItems("orders"))
+      .filter((o) => o.buyerPhone && samePhone(o.buyerPhone, params.From ?? ""))
+      .sort((a, b) => (b.paidAt ?? "").localeCompare(a.paidAt ?? ""))[0];
+    const link = order && (await buyerLink(order));
+    if (order && link) {
+      const shop = businesses.find((b) => b.id === order.businessId)?.name ?? "the shop";
+      return answer(`This number only sends order updates. To message ${shop}, use your order page: ${link}`);
+    }
+    return answer("This number isn't set up for Proof. Add your phone in Proof's Setup to approve replies by text.");
+  }
 
   const waiting: CateringRequest[] = [];
   const approved: CateringRequest[] = [];

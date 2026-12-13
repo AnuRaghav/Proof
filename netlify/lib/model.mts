@@ -151,6 +151,10 @@ export type Order = {
   whopPaymentId: string;
   /** The buyer's Whop user, so the owner can message them through Whop. Missing for sandbox orders. */
   whopUserId?: string;
+  /** The buyer's phone, if they asked for text updates at checkout (+1…). Only order updates go to it. */
+  buyerPhone?: string;
+  /** When Proof last texted the buyer, to keep texts to one per few minutes. */
+  buyerTextedAt?: When;
   /** The buyer as a member of the business's Whop account (mber_…), and the card Whop saved (payt_…), for billing the balance. */
   whopMemberId?: string;
   whopPaymentMethodId?: string;
@@ -274,6 +278,8 @@ export type CheckoutRequest = {
   sandboxPay?: boolean;
   /** Sandbox only: a first-order code, as the buyer would type it at Whop's checkout. Live codes go in at Whop. */
   promoCode?: string;
+  /** Optional: the buyer's phone for text updates about this order (the confirmation, and new messages). */
+  buyerPhone?: string;
 };
 
 /** POST /api/checkout response: a Whop link to open, or (sandbox pay) the order it created. */
@@ -306,7 +312,8 @@ export type SearchRun = {
 };
 
 /** POST /api/message body: the owner's own message to a paying buyer, sent through Whop chat. */
-export type BuyerMessage = { businessId: Id; orderId: Id; text: string };
+/** POST /api/message: the owner's message to the buyer, or (nudge) just a text telling the buyer to check the chat. */
+export type BuyerMessage = { businessId: Id; orderId: Id; text: string } | { businessId: Id; orderId: Id; nudge: true };
 
 /**
  * A sandbox order's messages. Sandbox buyers aren't on Whop, so the owner's messages are kept here and sent to

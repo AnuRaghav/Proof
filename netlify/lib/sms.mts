@@ -27,6 +27,15 @@ export function validSignature(token: string, signature: string, url: string, pa
 export const codeFor = (draftId: string | undefined) => String(parseInt(createHash("sha256").update(draftId ?? "").digest("hex").slice(0, 8), 16) % 1000).padStart(3, "0");
 
 const digits = (s: string) => s.replace(/\D/g, "");
+
+/** A phone as Twilio wants it (+15551234567), or null. Ten digits are taken as a US number. */
+export function normalizePhone(raw: string): string | null {
+  const d = digits(raw);
+  if (raw.trim().startsWith("+") && d.length >= 8 && d.length <= 15) return `+${d}`;
+  if (d.length === 10) return `+1${d}`;
+  if (d.length === 11 && d.startsWith("1")) return `+${d}`;
+  return null;
+}
 /** Same phone, ignoring formatting and a leading country code. */
 export const samePhone = (a: string, b: string) => digits(a).length >= 10 && digits(a).slice(-10) === digits(b).slice(-10);
 

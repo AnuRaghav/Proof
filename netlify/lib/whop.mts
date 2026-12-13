@@ -7,6 +7,7 @@ import type { Business, CateringRequest, Dispute, Draft, Order, PromoCode } from
 import { findPromo, paidCents, planPromoCodes } from "./offers.mts";
 import { findDraft, getItem, listItems, putItem } from "./store.mts";
 import { buyerKey } from "./buyer.mts";
+import { textBuyer } from "./buyer-texts.mts";
 
 /** True when WHOP_API_KEY is missing, so checkouts go to the sandbox order page. */
 export const isSandbox = () => !process.env.WHOP_API_KEY;
@@ -24,6 +25,8 @@ export type CheckoutMeta = {
   fulfilment: Order["fulfilment"];
   /** Set when the charge is a deposit: the whole order's value, so the webhook knows the balance. */
   orderTotalCents?: number;
+  /** The buyer's phone for order texts, if they gave one. */
+  buyerPhone?: string;
 };
 
 /**
@@ -64,6 +67,7 @@ export async function startWhopCheckout(business: Business, chargeCents: number,
         draftId: meta.draftId,
         fulfilment: meta.fulfilment,
         items: JSON.stringify(meta.items),
+        ...(meta.buyerPhone && { buyerPhone: meta.buyerPhone }),
         ...(deposit && { kind: "deposit", orderTotalCents: String(meta.orderTotalCents) }),
       },
       // Back to the order page with the buyer's private chat key (netlify/lib/buyer.mts).
@@ -120,6 +124,7 @@ export type PaymentRecord = {
   totalCents: number;
   /** Set when this payment was a deposit: the whole order's value. */
   orderTotalCents?: number;
+  buyerPhone?: string;
   /** The code the buyer used: Whop's promo id (live) or the code as typed (sandbox). */
   promo?: { whopId?: string | null; code?: string | null };
   paidAt?: string;
@@ -152,6 +157,7 @@ export async function recordPayment(p: PaymentRecord): Promise<Order> {
     fulfilment: p.fulfilment,
     whopPaymentId: p.paymentId,
     ...(p.whopUserId && { whopUserId: p.whopUserId }),
+    ...(p.buyerPhone && { buyerPhone: p.buyerPhone }),
     ...(p.whopMemberId && { whopMemberId: p.whopMemberId }),
     ...(p.whopPaymentMethodId && { whopPaymentMethodId: p.whopPaymentMethodId }),
     status: "paid",
@@ -169,6 +175,8 @@ export async function recordPayment(p: PaymentRecord): Promise<Order> {
     await putItem("requests", request);
   }
   await putItem("outcomes", { id: `out-${orderId}`, requestId: request.id, businessId: match.businessId, source: request.source, result: "paid", totalCents: order.totalCents, at: paidAt, ...(p.sandbox && { sandbox: true }) });
+  // Once per order (this point is only reached for a new one): the buyer's confirmation with their chat link.
+  if (business && order.buyerPhone) await textBuyer(order, business, "confirmed");
   return order;
 }
 
@@ -399,6 +407,7 @@ export async function applyWhopEvent(event: { type: string; data?: Record<string
         // total.amount is a string in dollars, e.g. "291.00".
         totalCents: centsOf(data.total),
         ...(meta.kind === "deposit" && meta.orderTotalCents && { orderTotalCents: Number(meta.orderTotalCents) }),
+        ...(typeof meta.buyerPhone === "string" && { buyerPhone: meta.buyerPhone }),
         promo: { whopId: data.promo_code_id ?? data.promo_code?.id },
         paidAt: event.timestamp,
         sandbox: false,

@@ -37,3 +37,11 @@ test("codes are three stable digits; phones match across formats", () => {
 test("TwiML escapes the reply", () => {
   assert.equal(twiml("a < b & c"), '<?xml version="1.0" encoding="UTF-8"?><Response><Message>a &lt; b &amp; c</Message></Response>');
 });
+
+test("buyer phones are normalized for Twilio", async () => {
+  const { normalizePhone } = await import("../netlify/lib/sms.mts");
+  assert.equal(normalizePhone("(914) 674-6417"), "+19146746417");
+  assert.equal(normalizePhone("1 914 674 6417"), "+19146746417");
+  assert.equal(normalizePhone("+44 20 7946 0958"), "+442079460958");
+  assert.equal(normalizePhone("674-6417"), null);
+});

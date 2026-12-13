@@ -103,6 +103,8 @@ export const OrderSchema = z.object({
   whopPaymentId: z.string(),
   whopUserId: z.string().optional(),
   whopMemberId: z.string().optional(),
+  buyerPhone: z.string().optional(),
+  buyerTextedAt: when.optional(),
   whopPaymentMethodId: z.string().optional(),
   status: z.enum(["paid", "ready", "done", "refunded"]),
   deposit: z

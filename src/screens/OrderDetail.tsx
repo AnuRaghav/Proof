@@ -241,12 +241,44 @@ function WhopThread({ order }: { order: Order }) {
   if (!order.whopUserId) return note("Whop didn't say who paid for this order, so there's no chat with the buyer.");
   if (error) return note(`Couldn't open the chat. ${error}`);
   return (
-    <div className="min-h-0 flex-1">
-      <Loaded state={chats}>
-        {(c: BuyerChats) =>
-          c.sandbox ? note("Whop isn't connected, so chats with buyers aren't available.") : channelId ? <BuyerChat token={c.token} accountId={c.accountId} channelId={channelId} height="100%" /> : note("Opening the chat…")
-        }
-      </Loaded>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1">
+        <Loaded state={chats}>
+          {(c: BuyerChats) =>
+            c.sandbox ? note("Whop isn't connected, so chats with buyers aren't available.") : channelId ? <BuyerChat token={c.token} accountId={c.accountId} channelId={channelId} height="100%" /> : note("Opening the chat…")
+          }
+        </Loaded>
+      </div>
+      {order.buyerPhone && <NudgeBuyer order={order} />}
+    </div>
+  );
+}
+
+/** The buyer asked for texts: after writing in Whop's chat, the owner can text them a link to it. */
+function NudgeBuyer({ order }: { order: Order }) {
+  const { businessId } = useBusiness();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-sm">
+      <span className="text-ink-muted">The buyer gets texts at {order.buyerPhone}.</span>
+      <Button
+        variant="glass"
+        size="sm"
+        disabled={busy || !businessId}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await api.messageBuyer({ businessId: businessId!, orderId: order.id, nudge: true });
+            toast.success("Texted the buyer a link to this chat.");
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "Texting…" : "Text them the chat link"}
+      </Button>
     </div>
   );
 }

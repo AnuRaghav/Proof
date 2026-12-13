@@ -3,6 +3,7 @@ import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import type { CheckoutRequest, CheckoutStart, CheckoutView } from "../lib/model.mts";
 import { buyerKey } from "../lib/buyer.mts";
+import { normalizePhone } from "../lib/sms.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { depositFor, findPromo } from "../lib/offers.mts";
 import { findDraft, getItem } from "../lib/store.mts";
@@ -14,6 +15,7 @@ const CheckoutRequestSchema = z.object({
   fulfilment: z.enum(["pickup", "delivery"]),
   sandboxPay: z.boolean().optional(),
   promoCode: z.string().trim().max(40).optional(),
+  buyerPhone: z.string().trim().max(30).optional(),
 }) satisfies z.ZodType<CheckoutRequest>;
 
 const inactive = () => Response.json({ error: "This order link isn't active." }, { status: 404 });
@@ -66,6 +68,8 @@ export default async (req: Request) => {
   const parsed = CheckoutRequestSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid order" }, { status: 400 });
   const { draftId, items, fulfilment, sandboxPay, promoCode } = parsed.data;
+  const buyerPhone = parsed.data.buyerPhone ? normalizePhone(parsed.data.buyerPhone) : undefined;
+  if (buyerPhone === null) return Response.json({ error: "That phone number doesn't look right. Use a US number or start with + and the country code." }, { status: 400 });
   const found = await load(draftId);
   if (!found) return inactive();
   const { request, business } = found;
@@ -92,13 +96,14 @@ export default async (req: Request) => {
       draftId, items, fulfilment, paymentId: `sandbox_${draftId}_${Date.now()}`, totalCents: charged,
       ...(deposit && { orderTotalCents: totalCents - (due - charged) }),
       ...(promo && { promo: { code: promo.code } }),
+      ...(buyerPhone && { buyerPhone }),
       sandbox: true,
     });
     return Response.json({ orderId: order.id, totalCents, sandbox: true, buyerKey: buyerKey(draftId, true), ...(deposit && { dueNowCents: charged }) } satisfies CheckoutStart);
   }
 
   try {
-    const url = await startWhopCheckout(business, deposit?.cents ?? totalCents, { draftId, items, fulfilment, ...(deposit && { orderTotalCents: totalCents }) });
+    const url = await startWhopCheckout(business, deposit?.cents ?? totalCents, { draftId, items, fulfilment, ...(deposit && { orderTotalCents: totalCents }), ...(buyerPhone && { buyerPhone }) });
     return Response.json({ url, totalCents, sandbox: false, ...(deposit && { dueNowCents: deposit.cents }) } satisfies CheckoutStart);
   } catch (e) {
     console.error("checkout:", e);

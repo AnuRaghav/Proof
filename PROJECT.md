@@ -209,6 +209,7 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
   - First-order promo codes in lead emails and posts, counted by channel on Earnings.
   - None of these Whop calls has been tried on a live account yet.
 - **Text approvals (Twilio).** New requests are texted to the owner's phone from Setup with a three-digit code; the owner texts back YES 123, NO 123, SENT 123 or LIST. `/api/sms` checks Twilio's signature and answers only the owner's phone. The decision rules are shared with the app (`lib/decisions.mts`). Receiving needs `TWILIO_AUTH_TOKEN`; texting the owner first also needs `TWILIO_ACCOUNT_SID` and `TWILIO_FROM`.
+- **Order texts for buyers.** A buyer can add their phone at checkout. They get one confirmation text with their private order-and-chat link, and a text when the shop messages them (at most one per 10 minutes; for live Whop chats the owner taps "Text them the chat link"). Order updates only; STOP is handled by Twilio. A buyer who texts the number back gets their order link.
 - Installable on a phone.
 - Live at https://proof-forcaster.netlify.app.
 

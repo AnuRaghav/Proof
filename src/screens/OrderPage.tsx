@@ -78,7 +78,8 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: (buyerKey?: s
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string>();
   const [code, setCode] = useState("");
-  useEffect(() => setError(undefined), [qty, fulfilment, code]);
+  const [phone, setPhone] = useState("");
+  useEffect(() => setError(undefined), [qty, fulfilment, code, phone]);
 
   const suggested = new Set(view.draft.items.map((i) => i.menuItemId));
   const shown = business.menu.filter((m) => showAll || suggested.has(m.id) || (qty[m.id] ?? 0) > 0);
@@ -91,7 +92,7 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: (buyerKey?: s
     setError(undefined);
     try {
       const items = Object.entries(qty).filter(([, q]) => q > 0).map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
-      const res = await api.startCheckout({ draftId: view.draftId, items, fulfilment, sandboxPay: view.sandbox, ...(view.sandbox && code.trim() && { promoCode: code.trim() }) });
+      const res = await api.startCheckout({ draftId: view.draftId, items, fulfilment, sandboxPay: view.sandbox, ...(view.sandbox && code.trim() && { promoCode: code.trim() }), ...(phone.trim() && { buyerPhone: phone.trim() }) });
       if (res.url) window.location.href = res.url;
       else onPaid(res.buyerKey);
     } catch (e) {
@@ -177,6 +178,21 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: (buyerKey?: s
       ) : (
         <p className="m-0 text-xs text-ink-muted">Have a first-order code? Enter it on Whop's checkout, on the next page.</p>
       )}
+      <label className="flex flex-col gap-1.5 text-sm">
+        <span className="font-medium">Text me about this order (optional)</span>
+        <input
+          className="min-h-11 rounded-[10px] border border-line bg-transparent px-3"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="Your mobile number"
+        />
+        <span className="text-xs text-ink-muted">
+          {business.name} texts you the confirmation and a link when they message you. Order updates only; reply STOP to stop.
+        </span>
+      </label>
       {underMin && <p className="m-0 text-sm text-up">The minimum order is {money(business.minOrderCents)}.</p>}
       {error && <p role="alert" className="m-0 text-sm text-up">Payment didn't go through. {error}</p>}
 
