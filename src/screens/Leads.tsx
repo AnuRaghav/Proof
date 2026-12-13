@@ -87,14 +87,14 @@ function LeadsBody({ data, business, onChange, onBusinessChange }: { data: Leads
       <AddLink businessId={business.id} onAdded={onChange} />
       <LeadDistance business={business} onChange={() => { onChange(); onBusinessChange(); }} />
       <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-        {data.sandbox && <><SandboxTag /> Demo leads are made up and carry this tag.</>}
+        {data.leads.some((l) => l.lead.sandbox) && <><SandboxTag /> Demo leads are made up and carry this tag.</>}
         {running ? (
           <span>Searching event pages…</span>
         ) : run?.at ? (
           <span>
             Last searched {ago(run.at)}
             {run.sandbox
-              ? " (sandbox: no String key, so only demo leads)"
+              ? " (no String key, so nothing new was searched)"
               : `: ${run.candidates} results${run.listings ? `, ${run.listings} event lists opened` : ""}${run.social ? `, ${run.social} social posts` : ""}, ${run.saved} new ${run.saved === 1 ? "lead" : "leads"}${run.noContact ? `, ${run.noContact} dropped with no email or phone` : ""}`}
             {run.error ? `, failed (${run.error})` : ""}.
           </span>

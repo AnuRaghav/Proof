@@ -500,12 +500,6 @@ export async function addLeadFromLink(url: string, businessId: string, site: str
 
 // ---- Demo data ----
 
-const addDays = (date: string, days: number) => {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-
 /**
  * Leads for the demo. One is real: eeg/hack, the NYU EEG hackathon this project was built at, read from
  * https://hack.nyueeg.org/ on 2026-12-12 (Dec 11–13, 150 builders, Bilt's NYC office, breakfast Sunday 9:00,
@@ -514,35 +508,7 @@ const addDays = (date: string, days: number) => {
 export function seedLeads(at = new Date()): Lead[] {
   const today = nyDate(at);
   const foundAt = new Date(at.getTime() - 2 * 3_600_000).toISOString();
-  const demo = (id: string, l: Omit<Lead, "id" | "url" | "foundAt" | "foundBy" | "status" | "matches" | "sandbox">): Lead => ({
-    id, url: `https://sandbox.proof.example/lead/${id}`, foundAt, foundBy: "search", status: "found", matches: [], sandbox: true, ...l,
-  });
-  const tournament = addDays(today, 8);
-  const race = addDays(today, 15);
-  const staffDay = addDays(today, 6);
-  const opening = addDays(today, 11);
-  const leads: Lead[] = [
-    demo("lead-demo-tournament", {
-      kind: "sports", name: "Rivertowns youth basketball tournament", startsAt: nyTime(tournament, "08:00"), endsAt: nyTime(tournament, "18:00"),
-      place: "Ardsley", headcount: 120, meals: [{ label: "Breakfast", at: nyTime(tournament, "08:00") }], organizer: "Rivertowns Youth Hoops",
-      contactEmail: "director@sandbox.proof.example", summary: "A one-day youth basketball tournament in Ardsley: 12 teams, about 120 players and parents.", score: 0.6,
-    }),
-    demo("lead-demo-5k", {
-      kind: "race", name: "Dobbs Ferry winter 5K", startsAt: nyTime(race, "09:00"), endsAt: nyTime(race, "12:00"),
-      place: "Dobbs Ferry", headcount: 250, meals: [{ label: "Breakfast", at: nyTime(race, "10:00") }], organizer: "Dobbs Ferry Running Club",
-      contactEmail: "race@sandbox.proof.example", summary: "A 5K along the river with a post-race breakfast for about 250 runners.", score: 0.55,
-    }),
-    demo("lead-demo-staff-day", {
-      kind: "school", name: "Elmsford schools staff development day", startsAt: nyTime(staffDay, "08:00"), endsAt: nyTime(staffDay, "15:00"),
-      place: "Elmsford", headcount: 80, meals: [{ label: "Breakfast", at: nyTime(staffDay, "07:30") }],
-      summary: "A superintendent's conference day: no classes, about 80 teachers in training from 8am.", score: 0.45,
-    }),
-    demo("lead-demo-office", {
-      kind: "office", name: "Law office opening in White Plains", startsAt: nyTime(opening, "09:00"), endsAt: nyTime(opening, "11:00"),
-      place: "White Plains", headcount: 40, meals: [{ label: "Breakfast", at: nyTime(opening, "09:00") }], organizer: "Office manager",
-      contactEmail: "office@sandbox.proof.example", summary: "A firm moving into new offices in White Plains, with an opening-day breakfast for 40.", score: 0.5,
-    }),
-  ];
+  const leads: Lead[] = [];
   // The real one, only while it isn't over.
   if (today <= "2026-12-13")
     leads.unshift({
@@ -556,7 +522,7 @@ export function seedLeads(at = new Date()): Lead[] {
   return leads.filter((l) => !l.endsAt || Date.parse(l.endsAt) > at.getTime());
 }
 
-/** Writes the demo leads when there are none (after a re-seed). */
+/** Writes the seed lead (eeg/hack, while it runs) when there are none (after a re-seed). */
 export async function ensureLeadSeed(at = new Date()) {
   if ((await listItems("leads")).length > 0) return false;
   for (const lead of seedLeads(at)) await putItem("leads", lead);

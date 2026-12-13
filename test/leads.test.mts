@@ -149,11 +149,11 @@ test("matching keeps an email the owner already approved", () => {
   assert.equal(again.email!.body, "edited");
 });
 
-test("demo leads match the bagel shop, are labelled sandbox, and expire after the event", () => {
+test("the only seeded lead is the real hackathon: it matches the bagel shop and expires after the event", () => {
   const leads = seedLeads(now);
-  assert.ok(leads.some((l) => l.url === "https://hack.nyueeg.org/" && !l.sandbox), "the real hackathon, while it runs");
-  assert.ok(leads.filter((l) => l.url !== "https://hack.nyueeg.org/").every((l) => l.sandbox));
-  for (const lead of leads) assert.ok(matchLead(lead, [bakery], orderUrl, now).length, `${lead.name} matches the bagel shop`);
+  assert.deepEqual(leads.map((l) => l.url), ["https://hack.nyueeg.org/"]);
+  assert.ok(!leads[0].sandbox);
+  assert.ok(matchLead(leads[0], [bakery], orderUrl, now).length, "matches the bagel shop");
   assert.equal(seedLeads(new Date("2026-12-14T12:00:00Z")).some((l) => l.url === "https://hack.nyueeg.org/"), false);
   assert.equal(leadExpired(hackLead(), new Date("2026-12-14T12:00:00Z")), true);
 });

@@ -129,7 +129,7 @@ See `docs/feature-leads.md` and `docs/handoff/leads.md`. String finds event page
 - [x] `leads.mts`: read a page (String's extractor, or patterns without a key), check a lead against a business, draft the email.
 - [x] `lead-run.mts`, `leads.mts` API, `leads-background.mts`, daily `find-leads.mts`.
 - [x] **Leads** screen: paste a link, Find leads now, Approve / Edit / Decline, Open in email, I sent it.
-- [x] Demo leads, including the real eeg/hack lead while it runs.
+- [x] Seed lead: the real eeg/hack lead while it runs (made-up demo leads removed 2026-12-13).
 - [x] Tests in `test/leads.test.mts`.
 - [x] Open listing pages and read each event on them; skip ticketing-site pages that aren't events.
 - [x] Find and check each event's email or phone (event page, organiser profile, website, web search); drop finds with neither.

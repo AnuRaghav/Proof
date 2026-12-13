@@ -64,14 +64,14 @@ While a search runs, the Leads screen shows String's browser live, with a log of
 - **The email is never guessed.** It must be on the page, and an address the extractor returns that isn't in the page text is dropped. With no email, the card says to contact them through their page.
 - **Real leads go to every business; demo leads only to demo businesses.**
 - **Owner decisions are kept.** Once the owner approves, edits, sends or declines, re-matching keeps the email as it is.
-- **Demo leads are labelled sandbox** and say "don't send it". The demo seed includes the real eeg/hack lead while it's running, and four made-up Westchester leads.
+- **The seed has one lead:** the real eeg/hack lead, while it's running. The made-up Westchester leads were removed on 2026-12-13, so every other lead comes from a real search or a pasted link.
 
 ## Files
 
 | File | What it does |
 |---|---|
 | `netlify/lib/leads.mts` | Pure rules: `LEAD_SCHEMA`, `buildLead`, `readEventPage`, `checkLead`, `draftLeadEmail`, `matchLead` |
-| `netlify/lib/lead-run.mts` | Search through String, read pages, `runLeadSearch`, `matchLeads`, `addLeadFromLink`, demo leads |
+| `netlify/lib/lead-run.mts` | Search through String, read pages, `runLeadSearch`, `matchLeads`, `addLeadFromLink`, the seeded eeg/hack lead |
 | `netlify/functions/leads.mts` | `GET /api/leads?business=`, `POST /api/leads` (search, add, approve, edit, decline, sent) |
 | `netlify/functions/leads-background.mts` | One lead search (up to 15 min) |
 | `netlify/functions/find-leads.mts` | Daily at 7am New York |
