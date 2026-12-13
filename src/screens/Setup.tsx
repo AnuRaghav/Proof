@@ -227,9 +227,10 @@ function Alerts({ business, onSaved }: { business: Business; onSaved: () => void
     <>
       <p className="m-0 text-sm text-ink-muted">
         New requests show on the Inbox. Once Whop is connected, you also get a push notification in the Whop app for new requests, new event
-        leads, paid orders and disputes. Only your team gets these. Texts (Twilio) are a backup and aren't built yet.
+        leads, paid orders and disputes. Only your team gets these. With a phone here, Proof also texts you each new request with a code:
+        reply YES and the code to approve the drafted reply, NO to decline, or LIST to see what's waiting.
       </p>
-      <Field label="Phone for text alerts" hint="With country code, e.g. +1 212 555 0100.">
+      <Field label="Phone for text alerts and approvals" hint="With country code, e.g. +1 212 555 0100. Proof only answers texts from this number.">
         <input className={inputClass} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!valid} />
       </Field>
       <SaveButton saving={saving} disabled={!valid} onClick={() => save({ ownerPhone: phone.replace(/[\s()-]/g, "") })} />
