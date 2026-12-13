@@ -8,7 +8,8 @@ import { ChatThread, usePoll } from "@/components/ChatThread";
 import { ProofLogo } from "@/components/ProofLogo";
 import { ErrorNote, Loaded, Panel, SandboxTag } from "@/components/parts";
 import { Button } from "@/components/ui/button";
-import { api, useData, type BuyerChatView, type CheckoutView, type Order } from "@/lib/api";
+import { api, useData, type BuyerChatView, type CheckoutView, type Order, type Session } from "@/lib/api";
+import { signInUrl } from "@/screens/MyOrders";
 import { money, whenNY } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { depositFor } from "../../netlify/lib/offers.mts";
@@ -46,6 +47,7 @@ export function OrderPage({ draftId }: { draftId: string }) {
             )
           }</Loaded>
       )}
+      <BuyerAccount />
       <footer className="mt-auto flex items-center gap-1.5 pt-6 text-xs text-ink-muted">
         <ProofLogo size={18} title={null} shine={false} /> Sent through Proof
       </footer>
@@ -298,5 +300,23 @@ function BuyerMessages({ draftId, chatKey, businessName, sandbox }: { draftId: s
         </div>
       )}
     </Panel>
+  );
+}
+
+/** Sign in with Whop so this order (and the next) shows under "Your orders". Hidden while sign-in is off. */
+function BuyerAccount() {
+  const [session, setSession] = useState<Session | null>(null);
+  useEffect(() => void api.session().then(setSession, () => setSession({ enabled: false })), []);
+  if (!session?.enabled) return null;
+  return (
+    <p className="m-0 mt-2 text-center text-sm text-ink-muted">
+      {session.user ? (
+        <a href="#/me">See all your orders</a>
+      ) : (
+        <>
+          <a href={signInUrl()}>Sign in with Whop</a> to keep your orders and chats in one place.
+        </>
+      )}
+    </p>
   );
 }

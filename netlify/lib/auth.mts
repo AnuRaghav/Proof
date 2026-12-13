@@ -100,7 +100,10 @@ export async function isTeamMember(accountId: string, userId: string): Promise<b
 
 const redirectUri = (req: Request) => `${new URL(req.url).origin}/api/auth/callback`;
 
-/** GET /api/auth/login: off to Whop's sign-in and consent page, with PKCE. */
+/** Where to land after signing in: an app page (#/…) on this site, never another site. */
+export const safeNext = (next: string | null) => (next && /^#\/[\w\-/?=&%.]*$/.test(next) ? next : "#/");
+
+/** GET /api/auth/login?next=#/me : off to Whop's sign-in and consent page, with PKCE. */
 export function startSignIn(req: Request): Response {
   const verifier = b64url(randomBytes(32));
   const state = b64url(randomBytes(16));
@@ -114,7 +117,7 @@ export function startSignIn(req: Request): Response {
     code_challenge: b64url(createHash("sha256").update(verifier).digest()),
     code_challenge_method: "S256",
   });
-  const pending = signValue({ verifier, state, exp: Date.now() + 10 * 60_000 });
+  const pending = signValue({ verifier, state, next: safeNext(new URL(req.url).searchParams.get("next")), exp: Date.now() + 10 * 60_000 });
   return new Response(null, {
     status: 302,
     headers: { Location: `${oauthBase()}/oauth/authorize?${params}`, "Set-Cookie": setCookie(req, OAUTH_COOKIE, pending, 600) },
@@ -124,16 +127,16 @@ export function startSignIn(req: Request): Response {
 /** GET /api/auth/callback: swaps the code for tokens, reads who it is, links their businesses, sets the session. */
 export async function finishSignIn(req: Request): Promise<Response> {
   const url = new URL(req.url);
-  const back = (problem?: string) =>
+  const back = (problem?: string, next = "#/") =>
     new Response(null, {
       status: 302,
       headers: [
-        ["Location", `${url.origin}/#/${problem ? `?signin=${encodeURIComponent(problem)}` : ""}`],
+        ["Location", `${url.origin}/${next}${problem ? `${next.includes("?") ? "&" : "?"}signin=${encodeURIComponent(problem)}` : ""}`],
         ["Set-Cookie", setCookie(req, OAUTH_COOKIE, "", 0)],
       ],
     });
   if (url.searchParams.get("error")) return back(url.searchParams.get("error_description") ?? "Whop sign-in was cancelled.");
-  const pending = readSigned<{ verifier: string; state: string; exp: number }>(cookie(req, OAUTH_COOKIE));
+  const pending = readSigned<{ verifier: string; state: string; next?: string; exp: number }>(cookie(req, OAUTH_COOKIE));
   if (!pending || pending.state !== url.searchParams.get("state")) return back("The sign-in took too long or came from another tab. Try again.");
 
   const tokenRes = await fetch(`${oauthBase()}/oauth/token`, {
@@ -160,7 +163,7 @@ export async function finishSignIn(req: Request): Promise<Response> {
 
   const user: SessionUser = { id: info.sub, ...(info.name && { name: info.name }), ...(info.preferred_username && { username: info.preferred_username }) };
   await linkBusinesses(user.id).catch((e) => console.error("auth: couldn't check Whop teams", e));
-  const res = back();
+  const res = back(undefined, safeNext(pending.next ?? null));
   res.headers.append("Set-Cookie", setCookie(req, SESSION_COOKIE, signValue({ ...user, exp: Date.now() + SESSION_DAYS * 86_400_000 }), SESSION_DAYS * 86_400));
   return res;
 }

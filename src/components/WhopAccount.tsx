@@ -20,7 +20,7 @@ export function WhopAccount({ compact, className }: { compact?: boolean; classNa
   if (!session?.enabled) return null;
   if (!session.user)
     return (
-      <a href="/api/auth/login" className={cn("flex min-h-11 items-center justify-center rounded-full bg-ink px-4 text-sm font-semibold text-on-ink no-underline", className)}>
+      <a href={`/api/auth/login?next=${encodeURIComponent(window.location.hash || "#/")}`} className={cn("flex min-h-11 items-center justify-center rounded-full bg-ink px-4 text-sm font-semibold text-on-ink no-underline", className)}>
         {compact ? "Sign in" : "Sign in with Whop"}
       </a>
     );

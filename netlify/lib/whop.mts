@@ -27,6 +27,8 @@ export type CheckoutMeta = {
   orderTotalCents?: number;
   /** The buyer's phone for order texts, if they gave one. */
   buyerPhone?: string;
+  /** The Whop user signed in to Proof when they ordered. */
+  buyerUserId?: string;
 };
 
 /**
@@ -68,6 +70,7 @@ export async function startWhopCheckout(business: Business, chargeCents: number,
         fulfilment: meta.fulfilment,
         items: JSON.stringify(meta.items),
         ...(meta.buyerPhone && { buyerPhone: meta.buyerPhone }),
+        ...(meta.buyerUserId && { buyerUserId: meta.buyerUserId }),
         ...(deposit && { kind: "deposit", orderTotalCents: String(meta.orderTotalCents) }),
       },
       // Back to the order page with the buyer's private chat key (netlify/lib/buyer.mts).
@@ -125,6 +128,7 @@ export type PaymentRecord = {
   /** Set when this payment was a deposit: the whole order's value. */
   orderTotalCents?: number;
   buyerPhone?: string;
+  buyerUserId?: string;
   /** The code the buyer used: Whop's promo id (live) or the code as typed (sandbox). */
   promo?: { whopId?: string | null; code?: string | null };
   paidAt?: string;
@@ -158,6 +162,7 @@ export async function recordPayment(p: PaymentRecord): Promise<Order> {
     whopPaymentId: p.paymentId,
     ...(p.whopUserId && { whopUserId: p.whopUserId }),
     ...(p.buyerPhone && { buyerPhone: p.buyerPhone }),
+    ...((p.buyerUserId ?? p.whopUserId) && { buyerUserId: p.buyerUserId ?? p.whopUserId }),
     ...(p.whopMemberId && { whopMemberId: p.whopMemberId }),
     ...(p.whopPaymentMethodId && { whopPaymentMethodId: p.whopPaymentMethodId }),
     status: "paid",
@@ -408,6 +413,7 @@ export async function applyWhopEvent(event: { type: string; data?: Record<string
         totalCents: centsOf(data.total),
         ...(meta.kind === "deposit" && meta.orderTotalCents && { orderTotalCents: Number(meta.orderTotalCents) }),
         ...(typeof meta.buyerPhone === "string" && { buyerPhone: meta.buyerPhone }),
+        ...(typeof meta.buyerUserId === "string" && { buyerUserId: meta.buyerUserId }),
         promo: { whopId: data.promo_code_id ?? data.promo_code?.id },
         paidAt: event.timestamp,
         sandbox: false,

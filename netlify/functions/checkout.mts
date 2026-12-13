@@ -2,6 +2,7 @@
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import type { CheckoutRequest, CheckoutStart, CheckoutView } from "../lib/model.mts";
+import { sessionUser } from "../lib/auth.mts";
 import { buyerKey } from "../lib/buyer.mts";
 import { normalizePhone } from "../lib/sms.mts";
 import { runAutopilot } from "../lib/autopilot.mts";
@@ -70,6 +71,7 @@ export default async (req: Request) => {
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid order" }, { status: 400 });
   const { draftId, items, fulfilment, sandboxPay, promoCode } = parsed.data;
   const buyerPhone = parsed.data.buyerPhone ? normalizePhone(parsed.data.buyerPhone) : undefined;
+  const buyerUserId = sessionUser(req)?.id;
   if (buyerPhone === null) return Response.json({ error: "That phone number doesn't look right. Use a US number or start with + and the country code." }, { status: 400 });
   const found = await load(draftId);
   if (!found) return inactive();
@@ -98,6 +100,7 @@ export default async (req: Request) => {
       ...(deposit && { orderTotalCents: totalCents - (due - charged) }),
       ...(promo && { promo: { code: promo.code } }),
       ...(buyerPhone && { buyerPhone }),
+      ...(buyerUserId && { buyerUserId }),
       sandbox: true,
     });
     // Autopilot confirms the order in the buyer's chat straight away, when it's on.
@@ -106,7 +109,7 @@ export default async (req: Request) => {
   }
 
   try {
-    const url = await startWhopCheckout(business, deposit?.cents ?? totalCents, { draftId, items, fulfilment, ...(deposit && { orderTotalCents: totalCents }), ...(buyerPhone && { buyerPhone }) });
+    const url = await startWhopCheckout(business, deposit?.cents ?? totalCents, { draftId, items, fulfilment, ...(deposit && { orderTotalCents: totalCents }), ...(buyerPhone && { buyerPhone }), ...(buyerUserId && { buyerUserId }) });
     return Response.json({ url, totalCents, sandbox: false, ...(deposit && { dueNowCents: deposit.cents }) } satisfies CheckoutStart);
   } catch (e) {
     console.error("checkout:", e);

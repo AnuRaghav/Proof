@@ -202,6 +202,8 @@ export type Order = {
   whopPaymentId: string;
   /** The buyer's Whop user, so the owner can message them through Whop. Missing for sandbox orders. */
   whopUserId?: string;
+  /** The Whop user who was signed in to Proof when ordering, so the order shows on their "Your orders". */
+  buyerUserId?: string;
   /** The buyer's phone, if they asked for text updates at checkout (+1…). Only order updates go to it. */
   buyerPhone?: string;
   /** When Proof last texted the buyer, to keep texts to one per few minutes. */
@@ -343,6 +345,11 @@ export type OrderAction =
 
 /** GET /api/auth: who is signed in. `enabled` is false until Sign in with Whop is set up, and then the app stays open as before. */
 export type Session = { enabled: boolean; user?: { id: string; name?: string; username?: string } };
+
+/** GET /api/my-orders: a signed-in buyer's orders, newest event first. */
+export type MyOrders = {
+  orders: { id: Id; businessName: string; eventAt: When; items: { name: string; quantity: number }[]; totalCents: number; fulfilment: Order["fulfilment"]; status: Order["status"]; link: string | null; sandbox?: boolean }[];
+};
 
 /** One search run for one source (Blobs store "runs", key = source). */
 export type SearchRun = {

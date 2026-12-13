@@ -7,6 +7,7 @@ import type {
   AutopilotDecision,
   AutopilotView,
   BuyerChats,
+  MyOrders,
   BuyerMessage,
   BuyerChatView,
   BuyerReply,
@@ -69,6 +70,8 @@ export const api = {
   /** Whether Sign in with Whop is on, and who is signed in. Sign in by going to /api/auth/login. */
   session: () => request<Session>("/api/auth"),
   signOut: () => post<Session>("/api/auth/logout", {}),
+  /** A signed-in buyer's own orders (#/me). */
+  myOrders: () => request<MyOrders>("/api/my-orders"),
   /** Per-source counts over the last 30 days, and recent finds (Sources and Earnings). */
   sources: (businessId: string) => request<SourcesResponse>(`/api/sources?business=${q(businessId)}`),
   /** Start a String search run now, for every source that is on. */

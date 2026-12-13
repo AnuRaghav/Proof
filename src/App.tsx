@@ -7,6 +7,7 @@ import { BusinessProvider } from "@/lib/business";
 import { t, dur } from "@/lib/motion";
 import { Earnings } from "@/screens/Earnings";
 import { Menu } from "@/screens/Menu";
+import { MyOrders } from "@/screens/MyOrders";
 import { OrderDetail } from "@/screens/OrderDetail";
 import { OrderPage } from "@/screens/OrderPage";
 import { Orders } from "@/screens/Orders";
@@ -46,6 +47,15 @@ export function App() {
     return (
       <MotionConfig reducedMotion="user" transition={t.enter()}>
         <OrderPage draftId={decodeURIComponent(order[1])} />
+      </MotionConfig>
+    );
+
+  // A buyer's own orders, after signing in with Whop: public, like the order page.
+  if (route === "/me")
+    return (
+      <MotionConfig reducedMotion="user" transition={t.enter()}>
+        <MyOrders />
+        <Toaster position="bottom-center" />
       </MotionConfig>
     );
 
