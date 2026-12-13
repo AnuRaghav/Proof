@@ -34,6 +34,16 @@ Added 2026-12-12. Requests are people who already asked for catering; they're ra
    - When it's short notice, it asks them to reply today.
 6. **Approve and send.** The owner chooses Approve, Edit or Decline, then **Open in email**. That opens their own mail app with the email filled in. They press send, then tap **I sent it**. Nothing is sent by Proof.
 
+## Watching String work
+
+While a search runs, the Leads screen shows String's browser live, with a log of each step next to it: the Google searches, each event list and event page it opens, each page it checks for a contact, and what it kept or dropped.
+
+- **The browser:** the search opens one String Browser session (`netlify/lib/string-browser.mts`). Each page is read in its one tab, one page at a time, so the live view always shows the page being read. A page the tab can't open is read through String's fetch instead.
+- **The live view:** the session's `watchUrl`, a read-only link that lasts an hour or until the session ends, embedded in an iframe. It's saved on the run record only while the run is going.
+- **Cleanup:** the session is ended when the run finishes or fails. It also has a 14-minute limit, so a crashed run can't leave it running and billing.
+- **The log:** the run record keeps its last 80 steps. After the run, the screen shows them under "What String did on the last search".
+- **Not covered:** a pasted link is still read without the live view, since the screen just waits for its answer.
+
 ## Rules
 
 - **The email is never guessed.** It must be on the page, and an address the extractor returns that isn't in the page text is dropped. With no email, the card says to contact them through their page.
@@ -51,6 +61,7 @@ Added 2026-12-12. Requests are people who already asked for catering; they're ra
 | `netlify/functions/leads-background.mts` | One lead search (up to 15 min) |
 | `netlify/functions/find-leads.mts` | Daily at 7am New York |
 | `src/screens/Leads.tsx` | The Leads tab: paste a link, Find leads now, cards with the email |
+| `netlify/lib/string-browser.mts` | String Browser session with a live view; opens pages over CDP |
 | `test/leads.test.mts` | 26 tests |
 
 ## Not built yet

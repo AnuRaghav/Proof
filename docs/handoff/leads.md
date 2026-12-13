@@ -29,3 +29,12 @@ Built 2026-12-12 by Evan, on branch `worktree-leads`, then merged to `main`. See
   - Eventbrite's careers and status sites were taken as organiser websites.
   - Finds with no place were matched to Sunshine Bagels.
 - **Still open:** the queries find little near Ardsley. Add Westchester sources.
+
+## Live view of String's browser (2026-12-13)
+
+- **What it does:** a search now reads pages in a String Browser tab. The Leads screen embeds its live view (`watchUrl`) and shows a log of each step.
+  - It refreshes every 3 s while a search runs.
+  - The session ends when the run does.
+- **Tested live on 2026-12-13:** 21 results, 2 event lists, 76 steps, 5 new leads. It took about 3½ minutes, and no sessions were left running. The watch page allows framing (no `frame-ancestors` header).
+- **Billing:** String Browser bills for browser time. The Free plan allows 15-minute sessions and 3 at once, and each run uses one 14-minute session at most.
+

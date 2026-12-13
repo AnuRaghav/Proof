@@ -7,6 +7,7 @@ import {
   LEAD_SCHEMA, matchLead, mentions, onPlatform, organizerLinksIn, phonesIn, readEventPage, type ExtractedLead,
 } from "./leads.mts";
 import type { Lead, LeadRun } from "./model.mts";
+import { openLiveBrowser, type LiveBrowser } from "./string-browser.mts";
 import { orderUrlFor } from "./promote.mts";
 import { nyTime, nyDate } from "./seed.mts";
 import { getItem, listItems, putItem } from "./store.mts";
@@ -48,6 +49,33 @@ async function saveRun(run: LeadRun) {
 }
 
 export const lastLeadRun = async () => ((await runs().get("leads", { type: "json" })) as LeadRun | null) ?? undefined;
+
+/** Steps kept in the live log. */
+const MAX_STEPS = 80;
+export type Log = (text: string, url?: string) => void;
+
+/** Adds steps to a running search's log and saves it at most every 1.5 s, so the Leads screen can follow along. */
+function stepLog(run: LeadRun) {
+  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let saving: Promise<void> = Promise.resolve();
+  const flush = () => {
+    timer = undefined;
+    last = Date.now();
+    saving = saveRun({ ...run, running: true });
+  };
+  const log: Log = (text, url) => {
+    run.steps = [...(run.steps ?? []), { at: new Date().toISOString(), text, ...(url && { url }) }].slice(-MAX_STEPS);
+    timer ??= setTimeout(flush, Math.max(0, 1_500 - (Date.now() - last)));
+  };
+  /** Stops saving and waits for a save in flight, so it can't land after the run's final save. */
+  const stop = async () => {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    await saving;
+  };
+  return { log, stop };
+}
 
 // ---- Opening pages ----
 
@@ -102,7 +130,19 @@ async function searchUrls(query: string, max = 3): Promise<string[]> {
 // ---- Finding and checking contact details ----
 
 export type Contact = { email?: string; phone?: string; source: NonNullable<Lead["contactSource"]> };
-export type ContactDeps = { getPage: typeof getPage; searchUrls: typeof searchUrls; emailDomainWorks: typeof emailDomainWorks; now: Date };
+export type ContactDeps = { getPage: typeof getPage; searchUrls: typeof searchUrls; emailDomainWorks: typeof emailDomainWorks; now: Date; log?: Log };
+
+/**
+ * getPage through String's watched browser tab, so the owner sees each page as it's read. Falls back to
+ * getPage (String's fetch) when the tab can't open a page or gets a block page.
+ */
+function browserPages(browser: LiveBrowser): typeof getPage {
+  return async (url) => {
+    const page = await browser.open(url);
+    if (page && !blockedReason(200, page.html)) return { url: page.url, html: page.html, text: htmlToText(page.html) };
+    return getPage(url);
+  };
+}
 
 /**
  * The organiser's email or phone number, looked for in order: the event page, the organiser's profile on the
@@ -117,6 +157,7 @@ export async function findContact(lead: Lead, eventPage: Page | null, deps: Cont
     if (seen.has(url) || opened >= CONTACT_PAGES || isFormUrl(url)) return null;
     seen.add(url);
     opened++;
+    deps.log?.("Looking for a contact", url);
     return deps.getPage(url).catch(() => null);
   };
   const check = async (page: Page | null, how: Contact["source"]["how"]): Promise<Contact | null> => {
@@ -157,6 +198,7 @@ export async function findContact(lead: Lead, eventPage: Page | null, deps: Cont
   // Last: ask the web who the organiser is and how to reach them.
   const queries = [lead.organizer && `"${lead.organizer}" contact`, `"${lead.name}" contact email`].filter(Boolean).slice(0, CONTACT_SEARCHES) as string[];
   for (const q of queries) {
+    deps.log?.(`Searching the web: ${q}`);
     const urls = await deps.searchUrls(q).catch(() => [] as string[]);
     for (const url of urls) {
       const found = await check(await open(url), "web search");
@@ -174,6 +216,7 @@ export async function findContact(lead: Lead, eventPage: Page | null, deps: Cont
  * upcoming event. The lead's email and phone are only ever what findContact checked.
  */
 export async function readLead(url: string, foundBy: Lead["foundBy"], now = new Date(), deps?: ContactDeps): Promise<Lead | null> {
+  deps?.log?.("Reading the event page", url);
   const page = await (deps?.getPage ?? getPage)(url);
   let x: ExtractedLead | null = null;
   if (!isSandbox()) {
@@ -218,10 +261,23 @@ async function inBatches<T>(items: T[], n: number, fn: (item: T) => Promise<void
  * Sandbox (no key): matches the seed's leads only.
  */
 export async function runLeadSearch(site: string, now = new Date()): Promise<LeadRun> {
-  const run: LeadRun = { at: now.toISOString(), candidates: 0, skipped: 0, rejected: 0, saved: 0, listings: 0, noContact: 0, sandbox: isSandbox() };
+  const run: LeadRun = { at: now.toISOString(), candidates: 0, skipped: 0, rejected: 0, saved: 0, listings: 0, noContact: 0, sandbox: isSandbox(), steps: [] };
+  const { log, stop } = stepLog(run);
+  let browser: LiveBrowser | undefined;
   await saveRun({ ...run, running: true });
   try {
     if (!isSandbox()) {
+      // A String Browser tab reads the pages, so the owner can watch. Without one, String's fetch reads them.
+      try {
+        browser = await openLiveBrowser();
+        if (browser.watchUrl) Object.assign(run, { watchUrl: browser.watchUrl, watchUntil: browser.watchUntil });
+        log("Opened String's browser: watch it here as it reads each page");
+      } catch (e) {
+        log(`No live view this time (${(e as Error).message}). Reading pages without it.`);
+      }
+      const deps: ContactDeps = { getPage: browser ? browserPages(browser) : getPage, searchUrls, emailDomainWorks, now, log };
+
+      log(`Searching Google for event pages (${LEAD_QUERIES.length} searches)`);
       const found = await searchLeadPages();
       run.candidates = found.length;
       const direct: string[] = [];
@@ -232,12 +288,16 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
         else if (isEventPage(url)) direct.push(url);
         else run.skipped++; // a form, or a ticketing site's page that isn't an event (donate, sponsor, a project)
       }
+      log(`${found.length} results: ${listings.length} event lists and ${direct.length} event pages`);
       // A listing page isn't one event: open it and take each event it links to.
       for (const url of listings.slice(0, MAX_LISTINGS)) {
-        const page = await getPage(url);
+        log("Opening an event list", url);
+        const page = await deps.getPage(url);
         if (!page) { run.rejected++; continue; }
         run.listings!++;
-        listed.push(...eventLinksIn(page.html, page.url));
+        const links = eventLinksIn(page.html, page.url);
+        log(`${links.length} events on that list`);
+        listed.push(...links);
       }
       run.skipped += Math.max(0, listings.length - MAX_LISTINGS);
       // Take turns between search results and events from listing pages, so both get read within the cap.
@@ -253,34 +313,45 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
         if ((await getItem("leads", id)) || (await runs().get(`rejected/${id}`)) !== null || toRead.length >= MAX_READ) run.skipped++;
         else toRead.push(url);
       }
+      log(`Reading ${toRead.length} new events (${run.skipped} already seen or over today's limit)`);
       await inBatches(toRead, AT_ONCE, async (url) => {
         const id = leadIdFor(url);
         let lead: Lead | null;
         try {
-          lead = await readLead(url, "search", now);
+          lead = await readLead(url, "search", now, deps);
         } catch (e) {
           // Couldn't open it: not a verdict on the page, so it's tried again next run.
           console.error(`leads: couldn't read ${url}:`, (e as Error).message);
+          log("Couldn't open that page; it's tried again next time", url);
           run.rejected++;
           return;
         }
         if (!lead || (!lead.contactEmail && !lead.contactPhone)) {
           if (lead) run.noContact!++;
           else run.rejected++;
+          log(lead ? `Dropped ${lead.name}: no email or phone found` : "Not an upcoming event", url);
           await runs().setJSON(`rejected/${id}`, { url, at: now.toISOString(), why: lead ? "no contact" : "not an upcoming event" });
           return;
         }
         await putItem("leads", lead);
         run.saved++;
+        log(`New lead: ${lead.name} (${lead.contactEmail ?? lead.contactPhone})`, lead.url);
       });
     }
     await matchLeads(site, now);
   } catch (e) {
     run.error = (e as Error).message;
     console.error("leads: search failed:", run.error);
+    log(`Search failed: ${run.error}`);
+  } finally {
+    await browser?.close();
   }
-  await saveRun(run);
-  return run;
+  log(run.error ? "Stopped" : `Done: ${run.saved} new ${run.saved === 1 ? "lead" : "leads"}`);
+  await stop();
+  // The browser has closed, so its live view is gone; the log stays.
+  const { watchUrl: _w, watchUntil: _u, ...done } = run;
+  await saveRun(done);
+  return done;
 }
 
 // ---- Matching ----

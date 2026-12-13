@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Loaded, Page, Panel, Pill, SandboxTag, inputClass } from "@/components/parts";
 import { Button } from "@/components/ui/button";
-import { api, type Business, type LeadEmail, type LeadForBusiness, type LeadKind, type LeadsResponse } from "@/lib/api";
+import { api, type Business, type LeadEmail, type LeadForBusiness, type LeadKind, type LeadRun, type LeadsResponse } from "@/lib/api";
 import { useBusiness, useBusinessData } from "@/lib/business";
 import { ago, money, whenNY } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -33,8 +33,8 @@ export function Leads() {
     setSearching(true);
     try {
       await api.searchLeads();
-      toast.success("Searching for events. New leads show here in a minute or two.");
-      setTimeout(leads.reload, 4_000);
+      toast.success("Searching for events. Watch String read them below.");
+      setTimeout(leads.reload, 3_000);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -59,10 +59,10 @@ export function Leads() {
 
 function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business: Business; onChange: () => void }) {
   const running = isRunning(data.lastRun);
-  // While a search runs, refresh every 10 seconds so new leads appear without reloading.
+  // While a search runs, refresh every 3 seconds so its log and new leads appear without reloading.
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(onChange, 10_000);
+    const id = setInterval(onChange, 3_000);
     return () => clearInterval(id);
   }, [running, onChange]);
 
@@ -81,7 +81,7 @@ function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business
         {data.sandbox && <><SandboxTag /> Demo leads are made up and carry this tag.</>}
         {running ? (
           <span>Searching event pages…</span>
-        ) : run ? (
+        ) : run?.at ? (
           <span>
             Last searched {ago(run.at)}
             {run.sandbox
@@ -93,6 +93,8 @@ function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business
           <span>String searches event pages every morning.</span>
         )}
       </p>
+
+      {run?.steps?.length && !run.sandbox ? <SearchLog run={run} running={running} /> : null}
 
       {data.leads.length === 0 ? (
         <Panel className="flex flex-col items-start gap-1 p-6">
@@ -110,6 +112,60 @@ function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business
           ))
       )}
     </>
+  );
+}
+
+/** What String is doing: its browser tab live while a search runs, and the steps it took. */
+function SearchLog({ run, running }: { run: LeadRun; running: boolean }) {
+  const steps = [...(run.steps ?? [])].reverse();
+  const live = running && run.watchUrl && (!run.watchUntil || Date.parse(run.watchUntil) > Date.now());
+  const list = (
+    <ol className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+      {steps.map((step, i) => (
+        <li key={`${step.at}-${i}`} className={cn("flex flex-col", i > 0 && running && "text-ink-muted")}>
+          <span>{step.text}</span>
+          {step.url && (
+            <a href={step.url} target="_blank" rel="noreferrer" className="truncate text-xs text-ink-muted underline-offset-2 hover:underline">
+              {step.url.replace(/^https?:\/\/(www\.)?/, "")}
+            </a>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+
+  if (!running) {
+    return (
+      <Panel as="div" className="p-4">
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold">What String did on the last search · {steps.length} steps</summary>
+          <div className="mt-3 max-h-80 overflow-y-auto">{list}</div>
+        </details>
+      </Panel>
+    );
+  }
+  return (
+    <Panel className="flex flex-col gap-3 p-4">
+      <div className="flex items-center gap-2">
+        <span className="relative flex size-2.5">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-up opacity-60" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-up" />
+        </span>
+        <p className="m-0 font-semibold">{live ? "Live: String's browser" : "String is searching"}</p>
+        <span className="text-sm text-ink-muted">{steps[0]?.text}</span>
+      </div>
+      <div className={cn("grid gap-4", live && "lg:grid-cols-[2fr_1fr]")}>
+        {live && (
+          <iframe
+            src={run.watchUrl}
+            title="String's browser, live"
+            className="aspect-[1280/860] w-full rounded-md border border-line bg-neutral-bg"
+          />
+        )}
+        <div className={cn("overflow-y-auto", live ? "max-h-[28rem] lg:max-h-none lg:h-0 lg:min-h-full" : "max-h-80")}>{list}</div>
+      </div>
+      <p className="m-0 text-xs text-ink-muted">Watch only: String reads each page it opens here. Nothing is sent to anyone.</p>
+    </Panel>
   );
 }
 

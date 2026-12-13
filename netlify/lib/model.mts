@@ -399,7 +399,15 @@ export type LeadRun = {
   sandbox: boolean;
   error?: string;
   running?: boolean;
+  /** While it runs: the read-only live view of String's browser tab, which reads the pages (an hour at most). */
+  watchUrl?: string;
+  watchUntil?: When;
+  /** What String did, newest last (the last 80 steps). */
+  steps?: LeadStep[];
 };
+
+/** One step of a lead search, for the live log. */
+export type LeadStep = { at: When; text: string; url?: string };
 
 /** POST /api/leads body. */
 export type LeadDecision =
