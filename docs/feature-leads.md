@@ -9,6 +9,12 @@ Added 2026-12-12. Requests are people who already asked for catering; they're ra
 1. **Find.** Every morning, String searches Google for event pages in NYC and Westchester, mostly on event sites: Luma, Eventbrite, RunSignup, Devpost and Meetup. The queries are in `LEAD_QUERIES` in `netlify/lib/lead-run.mts`. The owner can also paste an event's link on the Leads screen.
    - **Listing pages** show many events on one page: Eventbrite's `/d/` pages, `?page=` URLs and Luma's city pages. They aren't read as a lead. String opens them (up to 4 a run), and each single-event page they link to is read instead.
    - **Other ticketing-site pages are skipped:** sign-up forms, donation and sponsor pages, and Devpost project pages. On those sites only real event pages are read.
+   - **Social posts and events** (Facebook, Instagram, LinkedIn, X, Threads, Nextdoor; `socialQueries` in `lead-run.mts`) are read from Google's listing only: the title and snippet String's search returns. The posts themselves are never opened, since most sit behind a login and Meta's terms forbid automated collection.
+     - The queries name the next two months ("Jan" 2027, "NY on Jan"), because social results from the past month are mostly about events that already happened.
+     - `readListing` reads the date, time, town, organiser ("Hosted by…", "Event in White Plains, NY by…") and a cut-off title finished from the link.
+     - Sales, online events and webinars are left out. A recurring event listed once per date is read once.
+     - The contact comes from an email printed in the listing (if its domain takes mail), else from a web search for the organiser or event, whose pages must name it. Social pages are never opened in that search either.
+     - Cards say "From Facebook" and so on.
    - **Read cap:** each run reads up to 20 events, alternating between search results and events from listing pages. The rest are read on later runs.
 2. **Read.** String's extractor reads each page against `LEAD_SCHEMA`: is it an upcoming event, its name, kind, dates, place, headcount, meals with times, organiser and public contact email. With no key, or if String fails, `readEventPage` reads the page with patterns instead. That reader is rougher but handles the hackathon page fully.
 3. **Find the contact.** `findContact` (`lead-run.mts`) looks for the organiser's email or phone, in order:

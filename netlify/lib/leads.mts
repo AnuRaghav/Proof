@@ -263,6 +263,109 @@ export function readEventPage(html: string): ExtractedLead {
   };
 }
 
+// ---- Social posts, read from Google's listing only ----
+
+/** Social sites. Their pages are never opened (most sit behind a login, and Meta forbids automated collection). */
+export const SOCIAL_SITES = {
+  facebook: { name: "Facebook", host: /(^|\.)(facebook\.com|fb\.com|fb\.me)$/i, post: /\/events\/|\/posts\/|\/permalink|\/groups\/[^/]+\/(posts|permalink)/i },
+  instagram: { name: "Instagram", host: /(^|\.)instagram\.com$/i, post: /\/(p|reel)\//i },
+  linkedin: { name: "LinkedIn", host: /(^|\.)linkedin\.com$/i, post: /\/events\/|\/posts\/|\/feed\/update\//i },
+  x: { name: "X", host: /(^|\.)(x\.com|twitter\.com)$/i, post: /\/status\//i },
+  threads: { name: "Threads", host: /(^|\.)threads\.(net|com)$/i, post: /\/post\//i },
+  tiktok: { name: "TikTok", host: /(^|\.)tiktok\.com$/i, post: /\/video\//i },
+  nextdoor: { name: "Nextdoor", host: /(^|\.)nextdoor\.com$/i, post: /\/(p|events?)\//i },
+} as const;
+export type SocialSite = keyof typeof SOCIAL_SITES;
+
+/** Which social site a link is on, if any. */
+export function socialSite(url: string): SocialSite | undefined {
+  try {
+    const host = new URL(url).hostname;
+    return (Object.keys(SOCIAL_SITES) as SocialSite[]).find((k) => SOCIAL_SITES[k].host.test(host));
+  } catch {
+    return undefined;
+  }
+}
+/** A post or event on a social site (not a profile, a search or a login page). */
+export const isSocialPost = (url: string) => {
+  const site = socialSite(url);
+  return Boolean(site && SOCIAL_SITES[site].post.test(new URL(url).pathname));
+};
+
+/** A title Google cut short, finished with the words of the link's last wordy part. */
+export function finishTitle(title: string, url: string): string {
+  if (!/(\.\.\.|…)\s*$/.test(title)) return title;
+  const head = title.replace(/\s*(\.\.\.|…)\s*$/, "").trim();
+  let slug = "";
+  try {
+    slug = new URL(url).pathname.split("/").filter((p) => /[a-z]-[a-z]/i.test(p)).pop() ?? "";
+  } catch {}
+  const words = slug.split("-").filter(Boolean);
+  const have = head.split(/\s+/).length;
+  const rest = words.slice(have).map((w) => w.replace(/^\w/, (c) => c.toUpperCase()));
+  return rest.length && words.length > have ? `${head} ${rest.join(" ")}` : head;
+}
+
+/** A Google result: the link, its title and the snippet Google shows. */
+export type Listing = { url: string; title: string; snippet: string };
+
+/** The text of a Google listing, for reading and for checking an email is printed in it. */
+export const listingText = (l: Listing) => `${l.title}. ${l.snippet}`.replace(/\s+/g, " ").trim();
+
+/**
+ * Reads a social post or event from its Google listing alone: "Westchester Children's Association 20th Annual
+ * Advocacy Breakfast | Public · Hosted by Westchester Children's Association ; Tuesday, October 20, 2026 at
+ * 8:00AM EDT ; Harrison Meadows Country Club". The post itself is never opened.
+ */
+export function readListing(l: Listing): ExtractedLead {
+  const site = socialSite(l.url);
+  const text = listingText(l);
+  const esc = (t: string) => t.replace(/[<&]/g, " ");
+  const x = readEventPage(`<title>${esc(l.title)}</title><body>${esc(text)}</body>`);
+
+  // "Ana on Instagram: "Pancake breakfast this Sunday…"" → the caption is what it's about.
+  const said = l.title.match(/^(.+?) on (?:Instagram|Facebook|X|Threads|TikTok|LinkedIn)\s*:\s*["“]?(.+?)["”]?$/i);
+  const name = (said?.[2] ?? l.title)
+    .replace(/\s*[|·–-]\s*(Facebook|Instagram|LinkedIn|X|Threads|TikTok|Nextdoor)\s*$/i, "")
+    .replace(/^\(\d+\)\s*/, "")
+    .replace(/\s+in [A-Z][\w .'-]+?, [A-Z]{2} on [A-Z][a-z]{2} \d{1,2}, 20\d\d$/, "")
+    .slice(0, 100)
+    .trim();
+  const time = text.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i);
+  // Google cuts long titles ("…Annual Advocacy ..."): finish it from the link ("…-advocacy-breakfast/").
+  const full = finishTitle(name, l.url);
+  // Facebook: "Event in White Plains, NY by TCF USA Westchester, NY Chapter on Saturday …" (not "by Eventbrite").
+  const by = text.match(/\bevent in [^.]*?\bby (.+?) on (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\b/i)?.[1];
+  const organizer =
+    text.match(/\bHosted by ([^;·|]+?)(?:\s+and \d+ others?)?\s*(?:[;·|]|$)/i)?.[1] ??
+    (by && !/^eventbrite$/i.test(by.trim()) ? by : undefined) ??
+    said?.[1] ??
+    l.title.match(/\(@([\w.]+)\)/)?.[1] ??
+    undefined;
+  // The place: the snippet part that names a town or a street, not the host's.
+  const parts = l.snippet.split(/\s+[;·|]\s+|\s*;\s*/).map((p) => p.trim()).filter(Boolean);
+  // Facebook titles: "Westchester Annual Gala in White Plains, NY on Jan 23, 2027".
+  const titled = l.title.match(/\bin ([A-Z][\w .'-]+?, [A-Z]{2})(?: on |\s*$)/)?.[1];
+  // Facebook snippets: "Networking event in North White Plains, NY by …".
+  const said2 = text.match(/\bevent in ([A-Z][\w .'-]+?, [A-Z]{2})\b/)?.[1];
+  const place = x.place ?? titled ?? said2 ?? parts.find((p) => !/hosted by|public|going|interested/i.test(p) && (findPlace(p) || /\b(st|street|ave|avenue|rd|road|club|center|centre|hall|park|church|school|library)\b/i.test(p)));
+
+  // Social posts skip String's "is this an event that will eat?" check, so leave out the obvious ones that won't.
+  const noFood = /\b(warehouse sale|yard sale|garage sale|clearance|black friday|cyber monday|sale!|online|virtual|webinar|livestream|zoom)\b/i.test(text);
+  return {
+    ...x,
+    isUpcomingEvent: Boolean(x.startDate) && !noFood,
+    name: full || x.name,
+    startTime: time ? to24(Number(time[1]), time[2] ?? "00", time[3] + "m") : null,
+    place: place?.slice(0, 120) ?? null,
+    organizer: organizer?.trim() ?? null,
+    summary: l.snippet.slice(0, 300),
+    // A post asking for or announcing food is a better lead than a bare event.
+    likelihood: /breakfast|brunch|lunch|dinner|cater|food|pancake|bagel/i.test(text) ? 0.55 : 0.35,
+    ...(site && { kind: x.kind }),
+  };
+}
+
 // ---- Checking a lead against a business ----
 
 /** Events this big are offered up to BIG_EVENT_MILES away, outside the delivery radius, with a warning. */
@@ -485,7 +588,7 @@ export function eventLinksIn(html: string, base: string, max = 20): string[] {
 
 const JUNK_EMAIL = /(^|[.@])(example|sentry|wixpress|sentry-next|domain|email|yourdomain|yoursite|test)\.|^(no-?reply|do-?not-?reply|noreply|mailer-daemon|postmaster|abuse|privacy|legal|dmca|unsubscribe|bounce)[@+]|^(you|your|name|user|someone|first\.last|firstname|john\.?doe|jane\.?doe)@|\.(png|jpe?g|gif|svg|webp|css|js)$|@\dx\b/i;
 /** Ticketing and platform addresses: not the organiser. */
-const PLATFORM_EMAIL = /@(eventbrite|evbuc|luma|lu\.ma|runsignup|meetup|devpost|google|facebook|instagram|apple|microsoft|cloudflare|squarespace|wix|godaddy)\./i;
+const PLATFORM_EMAIL = /@(?:[\w-]+\.)*(eventbrite|evbuc|luma|lu\.ma|runsignup|meetup|devpost|google|facebook|instagram|apple|microsoft|cloudflare|squarespace|wix|godaddy|mapquest|yelp|tripadvisor|foursquare|yellowpages|bbb|groupon|ticketmaster|seatgeek|stubhub|allevents|patch|nextdoor|linkedin|tiktok|twitter|x)\./i;
 
 /** Emails shown on a page (mailto links and text), junk and platform addresses dropped. */
 export function emailsIn(html: string): string[] {

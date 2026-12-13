@@ -7,6 +7,7 @@ import {
   LEAD_SCHEMA, matchLead, mentions, onPlatform, organizerLinksIn, phonesIn, readEventPage, type ExtractedLead,
 } from "./leads.mts";
 import type { Lead, LeadRun } from "./model.mts";
+import { isSocialPost, listingText, readListing, socialSite, SOCIAL_SITES, type Listing } from "./leads.mts";
 import { openLiveBrowser, type LiveBrowser } from "./string-browser.mts";
 import { orderUrlFor } from "./promote.mts";
 import { nyTime, nyDate } from "./seed.mts";
@@ -23,7 +24,7 @@ const AGENTS = 3;
 const AT_ONCE = 4;
 /** Pages the contact search may open for one event, and web searches it may run. */
 const CONTACT_PAGES = 6;
-const CONTACT_SEARCHES = 2;
+const CONTACT_SEARCHES = 3;
 
 // ---- Where to look (tune here) ----
 // Event pages for the next month near our businesses: NYC and Westchester (Sunshine Bagels is in Ardsley).
@@ -39,7 +40,31 @@ export const LEAD_QUERIES = [
   "Westchester youth tournament Ardsley",
   "Westchester County networking breakfast",
   "new office opening White Plains ribbon cutting",
+  // Community calendars: ordinary pages, opened and read like event pages.
+  "site:patch.com/new-york calendar Westchester breakfast",
 ];
+
+// Social posts and events: read only from Google's listing (title and snippet). The posts themselves are never
+// opened: most sit behind a login, and Meta's terms forbid automated collection. Social results from the past
+// month are mostly about events that already happened, so these ask for the next two months' dates instead.
+const TOWNS = `("White Plains, NY" OR "Tarrytown, NY" OR "Scarsdale, NY" OR "Dobbs Ferry, NY" OR "Ardsley, NY" OR "Hartsdale, NY" OR "Elmsford, NY" OR "Irvington, NY" OR "Yonkers, NY")`;
+export function socialQueries(now = new Date()): string[] {
+  const months = [0, 1].map((ahead) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + ahead, 1);
+    return { short: d.toLocaleString("en-US", { month: "short" }), long: d.toLocaleString("en-US", { month: "long" }), year: d.getFullYear() };
+  });
+  return [
+    ...months.flatMap((m) => [
+      `site:facebook.com/events ${TOWNS} "${m.short}" ${m.year}`,
+      `site:facebook.com/events Westchester "NY on ${m.short}" ${m.year}`,
+      `site:facebook.com/events Westchester (breakfast OR brunch OR luncheon) "${m.long}" ${m.year}`,
+      `site:instagram.com Westchester (breakfast OR brunch OR luncheon OR "food provided") "${m.long}" ${m.year}`,
+    ]),
+    `site:linkedin.com/events Westchester (breakfast OR networking)`,
+    `(site:x.com OR site:threads.net) Westchester (breakfast OR catering) "${months[0].long}"`,
+    `site:nextdoor.com Westchester (catering OR breakfast) event`,
+  ];
+}
 
 const runs = () => getStore({ name: "runs", consistency: "strong" });
 
@@ -157,7 +182,8 @@ export async function findContact(lead: Lead, eventPage: Page | null, deps: Cont
   let opened = 0;
   const seen = new Set<string>();
   const open = async (url: string) => {
-    if (seen.has(url) || opened >= CONTACT_PAGES || isFormUrl(url)) return null;
+    // Social pages are never opened (a login wall, and Meta forbids automated collection).
+    if (seen.has(url) || opened >= CONTACT_PAGES || isFormUrl(url) || socialSite(url)) return null;
     seen.add(url);
     opened++;
     deps.log?.("Looking for a contact", url);
@@ -199,7 +225,14 @@ export async function findContact(lead: Lead, eventPage: Page | null, deps: Cont
   if (onEvent) return onEvent;
 
   // Last: ask the web who the organiser is and how to reach them.
-  const queries = [lead.organizer && `"${lead.organizer}" contact`, `"${lead.name}" contact email`].filter(Boolean).slice(0, CONTACT_SEARCHES) as string[];
+  // The organiser by name; the event by its exact name; then its name and town, loosely (Google rarely has an
+  // exact match for a long title).
+  const town = lead.place?.split(",").slice(-2).join(",").trim();
+  const queries = [
+    lead.organizer && `"${lead.organizer}" contact`,
+    `"${lead.name}" contact email`,
+    `${lead.name}${town ? ` ${town}` : ""} contact`,
+  ].filter(Boolean).slice(0, CONTACT_SEARCHES) as string[];
   for (const q of queries) {
     deps.log?.(`Searching the web: ${q}`);
     const urls = await deps.searchUrls(q).catch(() => [] as string[]);
@@ -242,15 +275,38 @@ export async function readLead(url: string, foundBy: Lead["foundBy"], now = new 
 
 // ---- Searching ----
 
-/** Event pages from Google through String, for the next month. Deduped. */
-async function searchLeadPages(): Promise<string[]> {
-  const results = await Promise.allSettled(LEAD_QUERIES.map((query) => stringCall("/search", { query, dateRange: "month", country: "us", language: "en" })));
+/** Google results through String for the event and social queries, past month, with titles and snippets. Deduped. */
+async function searchLeadPages(now: Date): Promise<Listing[]> {
+  // Event pages: posted in the past month. Social posts: any time, since the queries name upcoming dates.
+  const asks = [...LEAD_QUERIES.map((query) => ({ query, dateRange: "month" })), ...socialQueries(now).map((query) => ({ query }))];
+  const results = await Promise.allSettled(asks.map((a) => stringCall("/search", { ...a, country: "us", language: "en" })));
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length === results.length) throw (failed[0] as PromiseRejectedResult).reason;
-  const rows = (r: any): { url?: string }[] => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.results) ? r.results : []);
-  const urls = await Promise.all(results.flatMap((r) => (r.status === "fulfilled" ? rows(r.value) : [])).filter((r) => r.url).map((r) => resolveLink(r.url!)));
+  type Row = { url?: string; title?: string; snippet?: string; description?: string };
+  const rows = (r: any): Row[] => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.results) ? r.results : []);
+  const found = await Promise.all(
+    results.flatMap((r) => (r.status === "fulfilled" ? rows(r.value) : [])).filter((r) => r.url)
+      .map(async (r): Promise<Listing> => ({ url: await resolveLink(r.url!), title: r.title ?? "", snippet: r.snippet ?? r.description ?? "" })),
+  );
   const seen = new Set<string>();
-  return urls.filter((u) => !u.startsWith("https://request.usestring.ai/") && !seen.has(u) && seen.add(u));
+  return found.filter((l) => !l.url.startsWith("https://request.usestring.ai/") && !seen.has(sameUrl(l.url)) && seen.add(sameUrl(l.url)));
+}
+
+/**
+ * A social post or event, from its Google listing only, with a checked contact: an email printed in the
+ * listing (if its domain takes mail), else the organiser's own website or a web search. Null if it isn't an
+ * upcoming event. The post itself is never opened.
+ */
+export async function readSocial(l: Listing, now: Date, deps: ContactDeps): Promise<Lead | null> {
+  const text = listingText(l);
+  const lead = buildLead(l.url, readListing(l), now, "search", text);
+  if (!lead) return null;
+  const listed = lead.contactEmail && (await deps.emailDomainWorks(lead.contactEmail)) ? lead.contactEmail : undefined;
+  const contact = listed
+    ? { email: listed, source: { url: l.url, how: "web search" as const, checkedAt: now.toISOString() } }
+    : await findContact(lead, null, deps);
+  const { contactEmail: _unchecked, ...rest } = lead;
+  return { ...rest, ...(contact?.email && { contactEmail: contact.email }), ...(contact?.phone && { contactPhone: contact.phone }), ...(contact && { contactSource: contact.source }) };
 }
 
 /**
@@ -295,17 +351,26 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
         return { n, say, deps: { getPage: getOnce, searchUrls, emailDomainWorks, now, log: say } satisfies ContactDeps };
       });
 
-      log(`Searching Google for event pages (${LEAD_QUERIES.length} searches)`);
-      const found = [...new Map((await searchLeadPages()).map((u) => [sameUrl(u), u])).values()];
-      run.candidates = found.length;
+      log(`Searching Google for event pages and social posts (${LEAD_QUERIES.length + socialQueries(now).length} searches)`);
+      const results = await searchLeadPages(now);
+      run.candidates = results.length;
       const direct: string[] = [];
       const listings: string[] = [];
-      for (const url of found) {
-        if (isListingUrl(url)) listings.push(url);
+      const social = new Map<string, Listing>();
+      for (const r of results) {
+        const url = r.url;
+        if (socialSite(url)) {
+          // A recurring event is listed once per date: read it once.
+          const name = readListing(r).name?.toLowerCase();
+          const again = name && [...social.values()].some((o) => readListing(o).name?.toLowerCase() === name);
+          if (isSocialPost(url) && !again) social.set(url, r);
+          else run.skipped++; // a profile, a search or a login page, or another date of one already listed
+        } else if (isListingUrl(url)) listings.push(url);
         else if (isEventPage(url)) direct.push(url);
         else run.skipped++; // a form, or a ticketing site's page that isn't an event (donate, sponsor, a project)
       }
-      log(`${found.length} results: ${listings.length} event lists and ${direct.length} event pages`);
+      run.social = social.size;
+      log(`${results.length} results: ${listings.length} event lists, ${direct.length} event pages and ${social.size} social posts`);
 
       // A listing page isn't one event: the agents open the lists, one each, and take each event they link to.
       const listed: string[] = [];
@@ -322,8 +387,9 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
 
       // Take turns between search results and events from listing pages, so both get read within the cap.
       const events = new Map<string, string>();
-      for (let i = 0; i < Math.max(direct.length, listed.length); i++) {
-        for (const url of [direct[i], listed[i]]) if (url && !events.has(sameUrl(url))) events.set(sameUrl(url), url);
+      const posts = [...social.keys()];
+      for (let i = 0; i < Math.max(direct.length, listed.length, posts.length); i++) {
+        for (const url of [direct[i], listed[i], posts[i]]) if (url && !events.has(sameUrl(url))) events.set(sameUrl(url), url);
       }
       const known = await listItems("leads");
       const toRead: string[] = [];
@@ -338,8 +404,10 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
       await together(toRead, agents, async (url, a) => {
         const id = leadIdFor(url);
         let lead: Lead | null;
+        const post = social.get(url);
         try {
-          lead = await readLead(url, "search", now, a.deps);
+          if (post) a.say(`Reading Google's listing of a ${SOCIAL_SITES[socialSite(url)!].name} post (the post itself isn't opened)`, url);
+          lead = post ? await readSocial(post, now, a.deps) : await readLead(url, "search", now, a.deps);
         } catch (e) {
           // Couldn't open it: not a verdict on the page, so it's tried again next run.
           console.error(`leads: couldn't read ${url}:`, (e as Error).message);

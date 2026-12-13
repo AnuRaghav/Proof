@@ -19,6 +19,12 @@ const dayRange = (start?: string, end?: string) => {
   if (!start) return "Date not on the page";
   return end && day(end) !== day(start) ? `${day(start)} – ${day(end)}` : day(start);
 };
+/** "Facebook" for a lead found in a Facebook post or event (read from Google's listing). */
+const fromSocial = (url: string) => {
+  const host = (() => { try { return new URL(url).hostname; } catch { return ""; } })();
+  const sites: [RegExp, string][] = [[/facebook\.com|fb\.(com|me)/, "Facebook"], [/instagram\.com/, "Instagram"], [/linkedin\.com/, "LinkedIn"], [/(^|\.)(x|twitter)\.com/, "X"], [/threads\.(net|com)/, "Threads"], [/tiktok\.com/, "TikTok"], [/nextdoor\.com/, "Nextdoor"]];
+  return sites.find(([re]) => re.test(host))?.[1];
+};
 /** Opens the owner's own email with the draft filled in. */
 const mailto = (e: Pick<LeadEmail, "to" | "subject" | "body">) => `mailto:${e.to ?? ""}?subject=${encodeURIComponent(e.subject)}&body=${encodeURIComponent(e.body)}`;
 /** A run that started over 20 minutes ago and never finished has died (background functions stop at 15). */
@@ -89,7 +95,7 @@ function LeadsBody({ data, business, onChange, onBusinessChange }: { data: Leads
             Last searched {ago(run.at)}
             {run.sandbox
               ? " (sandbox: no String key, so only demo leads)"
-              : `: ${run.candidates} results${run.listings ? `, ${run.listings} event lists opened` : ""}, ${run.saved} new ${run.saved === 1 ? "lead" : "leads"}${run.noContact ? `, ${run.noContact} dropped with no email or phone` : ""}`}
+              : `: ${run.candidates} results${run.listings ? `, ${run.listings} event lists opened` : ""}${run.social ? `, ${run.social} social posts` : ""}, ${run.saved} new ${run.saved === 1 ? "lead" : "leads"}${run.noContact ? `, ${run.noContact} dropped with no email or phone` : ""}`}
             {run.error ? `, failed (${run.error})` : ""}.
           </span>
         ) : (
@@ -297,6 +303,7 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <a href={lead.url} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold">{lead.name}</a>
+            {fromSocial(lead.url) && <Pill>From {fromSocial(lead.url)}</Pill>}
             <Pill tone="neutral">{KIND[lead.kind]}</Pill>
             {lead.sandbox && <SandboxTag />}
           </div>

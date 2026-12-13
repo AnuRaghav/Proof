@@ -403,6 +403,8 @@ export type LeadRun = {
   running?: boolean;
   /** While it runs: String's agents, each a browser tab with a read-only live view (an hour at most). */
   agents?: LeadAgent[];
+  /** Social posts and events found (read from Google's listing; the posts aren't opened). */
+  social?: number;
   /** Pages not opened because this run had already opened them. */
   repeats?: number;
   /** What String did, newest last (the last 120 steps). */

@@ -59,8 +59,16 @@ Built 2026-12-12 by Evan, on branch `worktree-leads`, then merged to `main`. See
   - A page is opened once per run.
   - A same-name, same-day event under another link isn't saved again.
   - Only one search runs at a time.
-- **Not searched: Facebook and Instagram.**
-  - Checked on 2026-12-13: a public Facebook event page, opened logged out in String's browser, shows its name, date, place and host behind a login prompt. An Instagram profile shows only its bio and link.
-  - Neither shows an email.
-  - Meta's terms forbid automated collection without permission.
+- **Facebook, Instagram and others:** now searched through Google's listings only (see below).
+
+## Social posts from Google's listings (2026-12-13)
+
+- **Sources:** Facebook events and posts, Instagram, LinkedIn events, X, Threads and Nextdoor. They're read from String's Google results (title and snippet) and never opened.
+- **What we saw:** past-month results were mostly events that had already happened. Queries that name the next two months return real upcoming Westchester Facebook events, such as "Westchester Annual Gala in White Plains, NY on Jan 23, 2027" and "WINTER LEAGUE! in Hartsdale, NY on Jan 7, 2027".
+- **Live run:** 90 results, 39 of them social posts, and 9 social posts read within the 30-event cap. One social lead went all the way through: a Facebook event whose contact was found on the venue's own events page.
+  - That contact was the venue's, not the organiser's. The card says where it was found, so the owner can check.
+- **Also fixed:**
+  - Map and review sites' addresses (`help@mapquest.com`) never count as contacts.
+  - Sales and online events from social posts are left out.
+- **To tune:** the 30-event cap is shared with event pages, so most social posts wait for later runs.
 

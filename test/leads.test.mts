@@ -7,7 +7,8 @@ import {
   matchLead, mentions, organizerLinksIn, phonesIn, readEventPage, validPhone, type ExtractedLead,
 } from "../netlify/lib/leads.mts";
 import { BAKERY_ID, SUSHI_ID, buildSeed } from "../netlify/lib/seed.mts";
-import { placeWithTown, sameEvent, sameUrl } from "../netlify/lib/leads.mts";
+import { isSocialPost, placeWithTown, readListing, sameEvent, sameUrl, socialSite } from "../netlify/lib/leads.mts";
+import { readSocial } from "../netlify/lib/lead-run.mts";
 
 const now = new Date("2026-12-12T23:30:00-05:00"); // Saturday night, during the hackathon
 const seed = buildSeed(now);
@@ -338,5 +339,79 @@ test("the same event under two links is one event", () => {
   assert.ok(sameEvent(a, { name: "WCA annual business breakfast!", startsAt: "2027-01-21T07:30:00-05:00" }));
   assert.ok(!sameEvent(a, { name: "WCA Annual Business Breakfast", startsAt: "2028-01-20T08:00:00-05:00" }), "next year's is another event");
   assert.ok(!sameEvent({ name: "Open house" }, { name: "Open house" }), "no dates: can't tell");
+});
+
+// A Facebook event as String's Google search listed it on 2026-12-13 (the date moved to 2027 to keep it upcoming).
+const FB = {
+  url: "https://www.facebook.com/events/harrison-meadows-country-club/westchester-childrens-association-20th-annual-advocacy-breakfast/1477939504240567/",
+  title: "Westchester Children's Association 20th Annual Advocacy ...",
+  snippet: "Public · Hosted by Westchester Children's Association ; Tuesday, October 20, 2027 at 8:00AM EDT ; Harrison Meadows Country Club",
+};
+
+test("social links: posts and events count, profiles and other sites don't", () => {
+  assert.equal(socialSite(FB.url), "facebook");
+  assert.ok(isSocialPost(FB.url));
+  assert.ok(isSocialPost("https://www.instagram.com/p/DAbc123/"));
+  assert.ok(!isSocialPost("https://www.instagram.com/partylikeaguest/"), "a profile");
+  assert.ok(!isSocialPost("https://www.facebook.com/login/"));
+  assert.equal(socialSite("https://www.eventbrite.com/e/x-123"), undefined);
+});
+
+test("a Facebook event is read from Google's listing", () => {
+  const x = readListing(FB);
+  assert.equal(x.isUpcomingEvent, true);
+  assert.equal(x.startDate, "2027-10-20");
+  assert.equal(x.startTime, "08:00");
+  assert.equal(x.organizer, "Westchester Children's Association");
+  assert.equal(x.place, "Harrison Meadows Country Club");
+  const lead = buildLead(FB.url, x, now, "search")!;
+  assert.deepEqual(lead.meals, [{ label: "Breakfast", at: "2027-10-20T08:00:00-04:00" }], "the meal in the name, at the start");
+});
+
+test("a social post is never opened: its contact comes from the organiser's own website", async () => {
+  const opened: string[] = [];
+  const pages: Record<string, string> = {
+    "https://wca4kids.org/contact": "<p>Westchester Children's Association · 470 Mamaroneck Ave, White Plains · info@wca4kids.org · (914) 946-7676</p>",
+  };
+  const deps: ContactDeps = {
+    now,
+    emailDomainWorks: async () => true,
+    getPage: async (url) => { opened.push(url); return pages[url] ? { url, html: pages[url], text: htmlToText(pages[url]) } : null; },
+    searchUrls: async () => ["https://www.facebook.com/wca4kids", "https://wca4kids.org/contact"],
+  };
+  const lead = (await readSocial(FB, now, deps))!;
+  assert.equal(lead.contactEmail, "info@wca4kids.org");
+  assert.equal(lead.contactSource?.url, "https://wca4kids.org/contact");
+  assert.ok(!opened.some((u) => /facebook|instagram/.test(u)), `opened: ${opened.join(", ")}`);
+});
+
+test("an email printed in the listing is used when its domain takes mail", async () => {
+  const withEmail = { ...FB, snippet: FB.snippet + " · RSVP to events@wca4kids.org" };
+  const deps: ContactDeps = { now, emailDomainWorks: async () => true, getPage: async () => null, searchUrls: async () => [] };
+  const lead = (await readSocial(withEmail, now, deps))!;
+  assert.equal(lead.contactEmail, "events@wca4kids.org");
+  assert.equal(lead.contactSource?.url, FB.url);
+  const bad = (await readSocial(withEmail, now, { ...deps, emailDomainWorks: async () => false }))!;
+  assert.equal(bad.contactEmail, undefined);
+});
+
+test("a Facebook event title gives its town, organiser and date", () => {
+  const x = readListing({
+    url: "https://www.facebook.com/events/1234567890/",
+    title: "Westchester Annual Gala in White Plains, NY on Jan 23, 2027",
+    snippet: "Event in White Plains, NY by TCF USA Westchester, NY Chapter on Saturday, January 23 2027. ... Jan. 23. Westchester Annual Gala. Copy link. More. Public",
+  });
+  assert.equal(x.name, "Westchester Annual Gala");
+  assert.equal(x.place, "White Plains, NY");
+  assert.equal(x.organizer, "TCF USA Westchester, NY Chapter");
+  assert.equal(x.startDate, "2027-01-23");
+  const repost = readListing({ url: "https://www.facebook.com/events/42/", title: "2027 Annual Awards Dinner in White Plains, NY on Jan 30, 2027", snippet: "Networking event in White Plains, NY by Eventbrite on Saturday, January 30 2027." });
+  assert.equal(repost.organizer, null, "Eventbrite reposted it: not the organiser");
+});
+
+test("social posts that won't eat are left out, and map sites' addresses never count", () => {
+  const sale = readListing({ url: "https://www.facebook.com/events/7/", title: "Annual ZWILLING Warehouse Sale! Our biggest event of the year!", snippet: "Networking event in North White Plains, NY by Eventbrite on Sunday, December 27 2026." });
+  assert.equal(sale.isUpcomingEvent, false);
+  assert.deepEqual(emailsIn("<p>help@mapquest.com · events@wca4kids.org · info@yelp.com</p>"), ["events@wca4kids.org"]);
 });
 
