@@ -3,7 +3,7 @@
 import { getStore } from "@netlify/blobs";
 import { promises as dns } from "node:dns";
 import {
-  bestEmail, buildLead, contactLinksIn, emailsIn, eventLinksIn, htmlToText, isEventPage, isFormUrl, isListingUrl, leadExpired, leadIdFor,
+  bestEmail, buildLead, sameEvent, sameUrl, contactLinksIn, emailsIn, eventLinksIn, htmlToText, isEventPage, isFormUrl, isListingUrl, leadExpired, leadIdFor,
   LEAD_SCHEMA, matchLead, mentions, onPlatform, organizerLinksIn, phonesIn, readEventPage, type ExtractedLead,
 } from "./leads.mts";
 import type { Lead, LeadRun } from "./model.mts";
@@ -14,9 +14,12 @@ import { getItem, listItems, putItem } from "./store.mts";
 import { blockedReason, isSandbox, resolveLink, stringCall } from "./string.mts";
 
 /** Most event pages read per run, to bound cost and time (background functions get 15 min). */
-const MAX_READ = 20;
-/** Listing pages opened per run, and pages read at once. */
+const MAX_READ = 30;
+/** Listing pages opened per run. */
 const MAX_LISTINGS = 4;
+/** String agents (browser tabs) working at once. String's Free plan runs 3 browsers at a time. */
+const AGENTS = 3;
+/** Pages read at once when no browser could be opened. */
 const AT_ONCE = 4;
 /** Pages the contact search may open for one event, and web searches it may run. */
 const CONTACT_PAGES = 6;
@@ -51,8 +54,8 @@ async function saveRun(run: LeadRun) {
 export const lastLeadRun = async () => ((await runs().get("leads", { type: "json" })) as LeadRun | null) ?? undefined;
 
 /** Steps kept in the live log. */
-const MAX_STEPS = 80;
-export type Log = (text: string, url?: string) => void;
+const MAX_STEPS = 120;
+export type Log = (text: string, url?: string, agent?: number) => void;
 
 /** Adds steps to a running search's log and saves it at most every 1.5 s, so the Leads screen can follow along. */
 function stepLog(run: LeadRun) {
@@ -64,8 +67,8 @@ function stepLog(run: LeadRun) {
     last = Date.now();
     saving = saveRun({ ...run, running: true });
   };
-  const log: Log = (text, url) => {
-    run.steps = [...(run.steps ?? []), { at: new Date().toISOString(), text, ...(url && { url }) }].slice(-MAX_STEPS);
+  const log: Log = (text, url, agent) => {
+    run.steps = [...(run.steps ?? []), { at: new Date().toISOString(), text, ...(url && { url }), ...(agent && { agent }) }].slice(-MAX_STEPS);
     timer ??= setTimeout(flush, Math.max(0, 1_500 - (Date.now() - last)));
   };
   /** Stops saving and waits for a save in flight, so it can't land after the run's final save. */
@@ -250,38 +253,52 @@ async function searchLeadPages(): Promise<string[]> {
   return urls.filter((u) => !u.startsWith("https://request.usestring.ai/") && !seen.has(u) && seen.add(u));
 }
 
-/** Runs `fn` over `items`, `n` at a time. */
-async function inBatches<T>(items: T[], n: number, fn: (item: T) => Promise<void>) {
-  for (let i = 0; i < items.length; i += n) await Promise.all(items.slice(i, i + n).map(fn));
-}
-
 /**
- * One lead search: find pages → open listing pages and take each event on them → skip known → read each
- * event and find its contact → keep events with a checked email or phone → match.
+ * One lead search, by several String agents at once: find pages → open listing pages and take each event on
+ * them → skip known → each agent takes the next event, reads it and looks for its contact → keep events with
+ * a checked email or phone → match. No page is opened twice in a run, and no event is saved twice.
  * Sandbox (no key): matches the seed's leads only.
  */
 export async function runLeadSearch(site: string, now = new Date()): Promise<LeadRun> {
-  const run: LeadRun = { at: now.toISOString(), candidates: 0, skipped: 0, rejected: 0, saved: 0, listings: 0, noContact: 0, sandbox: isSandbox(), steps: [] };
+  const run: LeadRun = { at: now.toISOString(), candidates: 0, skipped: 0, rejected: 0, saved: 0, listings: 0, noContact: 0, repeats: 0, sandbox: isSandbox(), steps: [] };
   const { log, stop } = stepLog(run);
-  let browser: LiveBrowser | undefined;
+  let browsers: LiveBrowser[] = [];
   await saveRun({ ...run, running: true });
   try {
     if (!isSandbox()) {
-      // A String Browser tab reads the pages, so the owner can watch. Without one, String's fetch reads them.
-      try {
-        browser = await openLiveBrowser();
-        if (browser.watchUrl) Object.assign(run, { watchUrl: browser.watchUrl, watchUntil: browser.watchUntil });
-        log("Opened String's browser: watch it here as it reads each page");
-      } catch (e) {
-        log(`No live view this time (${(e as Error).message}). Reading pages without it.`);
-      }
-      const deps: ContactDeps = { getPage: browser ? browserPages(browser) : getPage, searchUrls, emailDomainWorks, now, log };
+      // Each agent is a String Browser tab the owner can watch. If none open, String's fetch reads the pages.
+      const opened = await Promise.allSettled(Array.from({ length: AGENTS }, () => openLiveBrowser()));
+      browsers = opened.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      const failed = opened.find((r): r is PromiseRejectedResult => r.status === "rejected");
+      run.agents = browsers.map((b, i) => ({ n: i + 1, watchUrl: b.watchUrl, watchUntil: b.watchUntil }));
+      if (browsers.length) log(`${browsers.length} String ${browsers.length === 1 ? "agent is" : "agents are"} ready: watch each one read its pages`);
+      if (failed) log(`${browsers.length ? "Fewer agents" : "No live view"} this time (${(failed.reason as Error).message}).`);
+
+      // Every page opened this run, by its one spelling: a second agent asking for it gets the first answer.
+      const pages = new Map<string, Promise<Page | null>>();
+      const agents = (browsers.length ? browsers : Array.from({ length: AT_ONCE }, () => undefined)).map((browser, i) => {
+        const n = browser ? i + 1 : undefined;
+        const say: Log = (text, url) => log(text, url, n);
+        const read = browser ? browserPages(browser) : getPage;
+        const getOnce: typeof getPage = (url) => {
+          const key = sameUrl(url);
+          const known = pages.get(key);
+          if (known) {
+            run.repeats!++;
+            say("Already opened this page, so not again", url);
+            return known;
+          }
+          const page = read(url);
+          pages.set(key, page);
+          return page;
+        };
+        return { n, say, deps: { getPage: getOnce, searchUrls, emailDomainWorks, now, log: say } satisfies ContactDeps };
+      });
 
       log(`Searching Google for event pages (${LEAD_QUERIES.length} searches)`);
-      const found = await searchLeadPages();
+      const found = [...new Map((await searchLeadPages()).map((u) => [sameUrl(u), u])).values()];
       run.candidates = found.length;
       const direct: string[] = [];
-      const listed: string[] = [];
       const listings: string[] = [];
       for (const url of found) {
         if (isListingUrl(url)) listings.push(url);
@@ -289,53 +306,65 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
         else run.skipped++; // a form, or a ticketing site's page that isn't an event (donate, sponsor, a project)
       }
       log(`${found.length} results: ${listings.length} event lists and ${direct.length} event pages`);
-      // A listing page isn't one event: open it and take each event it links to.
-      for (const url of listings.slice(0, MAX_LISTINGS)) {
-        log("Opening an event list", url);
-        const page = await deps.getPage(url);
-        if (!page) { run.rejected++; continue; }
+
+      // A listing page isn't one event: the agents open the lists, one each, and take each event they link to.
+      const listed: string[] = [];
+      await together(listings.slice(0, MAX_LISTINGS), agents, async (url, a) => {
+        a.say("Opening an event list", url);
+        const page = await a.deps.getPage(url);
+        if (!page) { run.rejected++; return; }
         run.listings!++;
         const links = eventLinksIn(page.html, page.url);
-        log(`${links.length} events on that list`);
+        a.say(`${links.length} events on that list`, url);
         listed.push(...links);
-      }
+      });
       run.skipped += Math.max(0, listings.length - MAX_LISTINGS);
-      // Take turns between search results and events from listing pages, so both get read within the cap.
-      const events = new Set<string>();
-      for (let i = 0; i < Math.max(direct.length, listed.length); i++) {
-        if (direct[i]) events.add(direct[i]);
-        if (listed[i]) events.add(listed[i]);
-      }
 
+      // Take turns between search results and events from listing pages, so both get read within the cap.
+      const events = new Map<string, string>();
+      for (let i = 0; i < Math.max(direct.length, listed.length); i++) {
+        for (const url of [direct[i], listed[i]]) if (url && !events.has(sameUrl(url))) events.set(sameUrl(url), url);
+      }
+      const known = await listItems("leads");
       const toRead: string[] = [];
-      for (const url of events) {
+      for (const url of events.values()) {
         const id = leadIdFor(url);
-        if ((await getItem("leads", id)) || (await runs().get(`rejected/${id}`)) !== null || toRead.length >= MAX_READ) run.skipped++;
+        if (known.some((l) => l.id === id) || (await runs().get(`rejected/${id}`)) !== null || toRead.length >= MAX_READ) run.skipped++;
         else toRead.push(url);
       }
-      log(`Reading ${toRead.length} new events (${run.skipped} already seen or over today's limit)`);
-      await inBatches(toRead, AT_ONCE, async (url) => {
+      log(`${toRead.length} new events for ${agents.length} ${agents.length === 1 ? "agent" : "agents"} (${run.skipped} already seen or over today's limit)`);
+
+      // Each agent takes the next event as soon as it's free.
+      await together(toRead, agents, async (url, a) => {
         const id = leadIdFor(url);
         let lead: Lead | null;
         try {
-          lead = await readLead(url, "search", now, deps);
+          lead = await readLead(url, "search", now, a.deps);
         } catch (e) {
           // Couldn't open it: not a verdict on the page, so it's tried again next run.
           console.error(`leads: couldn't read ${url}:`, (e as Error).message);
-          log("Couldn't open that page; it's tried again next time", url);
+          a.say("Couldn't open that page; it's tried again next time", url);
           run.rejected++;
           return;
         }
         if (!lead || (!lead.contactEmail && !lead.contactPhone)) {
           if (lead) run.noContact!++;
           else run.rejected++;
-          log(lead ? `Dropped ${lead.name}: no email or phone found` : "Not an upcoming event", url);
+          a.say(lead ? `Dropped ${lead.name}: no email or phone found` : "Not an upcoming event", url);
           await runs().setJSON(`rejected/${id}`, { url, at: now.toISOString(), why: lead ? "no contact" : "not an upcoming event" });
           return;
         }
+        const twin = known.find((l) => sameEvent(l, lead!));
+        if (twin) {
+          run.skipped++;
+          a.say(`Same event as a lead already saved (${twin.name}), so not saved again`, url);
+          await runs().setJSON(`rejected/${id}`, { url, at: now.toISOString(), why: `same event as ${twin.id}` });
+          return;
+        }
+        known.push(lead);
         await putItem("leads", lead);
         run.saved++;
-        log(`New lead: ${lead.name} (${lead.contactEmail ?? lead.contactPhone})`, lead.url);
+        a.say(`Saved: ${lead.name} (${lead.contactEmail ?? lead.contactPhone})`, lead.url);
       });
     }
     await matchLeads(site, now);
@@ -344,14 +373,22 @@ export async function runLeadSearch(site: string, now = new Date()): Promise<Lea
     console.error("leads: search failed:", run.error);
     log(`Search failed: ${run.error}`);
   } finally {
-    await browser?.close();
+    await Promise.all(browsers.map((b) => b.close()));
   }
-  log(run.error ? "Stopped" : `Done: ${run.saved} new ${run.saved === 1 ? "lead" : "leads"}`);
+  log(run.error ? "Stopped" : `Done: ${run.saved} new ${run.saved === 1 ? "lead" : "leads"} saved`);
   await stop();
-  // The browser has closed, so its live view is gone; the log stays.
-  const { watchUrl: _w, watchUntil: _u, ...done } = run;
+  // The browsers have closed, so their live views are gone; the log stays.
+  const { agents: _gone, ...done } = run;
   await saveRun(done);
   return done;
+}
+
+/** Each worker takes the next item as soon as it's free, until none are left. */
+async function together<T, W>(items: T[], workers: W[], fn: (item: T, worker: W) => Promise<void>) {
+  const queue = [...items];
+  await Promise.all(workers.map(async (w) => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item, w);
+  }));
 }
 
 // ---- Matching ----

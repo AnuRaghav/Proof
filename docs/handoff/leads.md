@@ -50,3 +50,17 @@ Built 2026-12-12 by Evan, on branch `worktree-leads`, then merged to `main`. See
   - The owner sets the lead distance on the Leads screen (`leadRadiusMiles`, 15 mi by default), using POST /api/leads `{action: "radius"}`. Events past the delivery radius show with a warning.
 - **Checked live:** the WCA lead now shows at 15 mi and hides at 5 mi.
 
+## Three agents, no repeats (2026-12-13)
+
+- **Three agents:** a search now runs 3 String agents (browser sessions) on one queue, with a live view each. Each run reads up to 30 events, up from 20.
+- **Tested live:** 26 results, 4 event lists, 9 saved and 10 dropped with no contact. It took 287 s, with the steps split 42/42/35 across the agents, and no sessions were left running. That's about 1.5 times the events in about 1.4 times the time of a one-agent run, and it ran alongside another search that was started by hand.
+- **Repeats:**
+  - Links are compared without tracking parameters, so Eventbrite's `?aff=` copies in lists are the same page.
+  - A page is opened once per run.
+  - A same-name, same-day event under another link isn't saved again.
+  - Only one search runs at a time.
+- **Not searched: Facebook and Instagram.**
+  - Checked on 2026-12-13: a public Facebook event page, opened logged out in String's browser, shows its name, date, place and host behind a login prompt. An Instagram profile shows only its bio and link.
+  - Neither shows an email.
+  - Meta's terms forbid automated collection without permission.
+

@@ -7,7 +7,7 @@ import {
   matchLead, mentions, organizerLinksIn, phonesIn, readEventPage, validPhone, type ExtractedLead,
 } from "../netlify/lib/leads.mts";
 import { BAKERY_ID, SUSHI_ID, buildSeed } from "../netlify/lib/seed.mts";
-import { placeWithTown } from "../netlify/lib/leads.mts";
+import { placeWithTown, sameEvent, sameUrl } from "../netlify/lib/leads.mts";
 
 const now = new Date("2026-12-12T23:30:00-05:00"); // Saturday night, during the hackathon
 const seed = buildSeed(now);
@@ -322,5 +322,21 @@ test("a find past the delivery radius shows up to the owner's lead distance, wit
   const far = { ...lead, place: "Peekskill" }; // about 19 mi
   assert.equal(checkLead(far, bakery, now).ok, false);
   assert.ok(checkLead(far, { ...bakery, leadRadiusMiles: 25 }, now).ok);
+});
+
+test("the same page under tracking links is one page, and one lead", () => {
+  const plain = "https://www.eventbrite.com/e/wca-annual-business-breakfast-tickets-2005725282312";
+  for (const v of [`${plain}?aff=ebdssbdestsearch`, `${plain}/`, `${plain}#tickets`, `${plain}?utm_source=google&utm_medium=cpc`, plain.replace("https://www.eventbrite.com", "https://WWW.Eventbrite.com")]) {
+    assert.equal(sameUrl(v), sameUrl(plain), v);
+    assert.equal(leadIdFor(v), leadIdFor(plain), v);
+  }
+  assert.notEqual(sameUrl("https://example.com/events?id=1"), sameUrl("https://example.com/events?id=2"), "real parameters count");
+});
+
+test("the same event under two links is one event", () => {
+  const a = { name: "WCA Annual Business Breakfast", startsAt: "2027-01-21T08:00:00-05:00" };
+  assert.ok(sameEvent(a, { name: "WCA annual business breakfast!", startsAt: "2027-01-21T07:30:00-05:00" }));
+  assert.ok(!sameEvent(a, { name: "WCA Annual Business Breakfast", startsAt: "2028-01-20T08:00:00-05:00" }), "next year's is another event");
+  assert.ok(!sameEvent({ name: "Open house" }, { name: "Open house" }), "no dates: can't tell");
 });
 

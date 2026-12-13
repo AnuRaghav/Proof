@@ -39,10 +39,18 @@ Added 2026-12-12. Requests are people who already asked for catering; they're ra
 
 While a search runs, the Leads screen shows String's browser live, with a log of each step next to it: the Google searches, each event list and event page it opens, each page it checks for a contact, and what it kept or dropped.
 
-- **The browser:** the search opens one String Browser session (`netlify/lib/string-browser.mts`). Each page is read in its one tab, one page at a time, so the live view always shows the page being read. A page the tab can't open is read through String's fetch instead.
-- **The live view:** the session's `watchUrl`, a read-only link that lasts an hour or until the session ends, embedded in an iframe. It's saved on the run record only while the run is going.
-- **Cleanup:** the session is ended when the run finishes or fails. It also has a 14-minute limit, so a crashed run can't leave it running and billing.
-- **The log:** the run record keeps its last 80 steps. After the run, the screen shows them under "What String did on the last search".
+- **Agents:** the search opens 3 String Browser sessions (`AGENTS` in `lead-run.mts`; String's Free plan runs 3 at a time). Each is an agent with one tab (`netlify/lib/string-browser.mts`).
+  - The agents share one queue: each takes the next event list or event as soon as it's free, then reads that event and looks for its contact in its own tab, so its live view shows what it's reading.
+  - A page a tab can't open is read through String's fetch instead.
+  - If fewer sessions open, the search runs with the ones it has. If none open, it reads 4 pages at a time without a live view.
+- **No page twice:**
+  - Every page opened in a run is remembered by one spelling of its link (`sameUrl`: no tracking parameters such as Eventbrite's `?aff=`, no `#`, no trailing slash). A second agent asking for it gets the first answer without opening it again.
+  - Events already saved or turned down in earlier runs are skipped.
+  - An event that matches a saved lead's name and first day (`sameEvent`), under another link, isn't saved again.
+  - Only one search runs at a time: a second start gets a 409.
+- **The live view:** each session's `watchUrl`, a read-only link that lasts an hour or until the session ends, embedded in an iframe. The links are on the run record (`agents`) only while the run is going.
+- **Cleanup:** the sessions end when the run finishes or fails. Each also has a 14-minute limit, so a crashed run can't leave one running and billing.
+- **The log:** the run record keeps its last 120 steps, each marked with the agent that took it. After the run, the screen shows them under "What String did on the last search".
 - **Not covered:** a pasted link is still read without the live view, since the screen just waits for its answer.
 
 ## Rules

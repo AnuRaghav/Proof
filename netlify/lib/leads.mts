@@ -15,7 +15,27 @@ const TZ = "America/New_York";
 const KINDS: LeadKind[] = ["hackathon", "conference", "race", "sports", "school", "office", "community", "other"];
 
 /** Stable id from the URL, so the same page is saved once. */
-export const leadIdFor = (url: string) => `lead-${createHash("sha256").update(url.trim().toLowerCase().replace(/\/+$/, "")).digest("hex").slice(0, 16)}`;
+/**
+ * One spelling per page, so the same page found twice is opened once: no #fragment, no tracking parameters
+ * (Eventbrite's lists add ?aff=…, Google adds utm_…), no trailing slash, lower case.
+ */
+export function sameUrl(url: string): string {
+  try {
+    const u = new URL(url.trim());
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_|aff$|ref$|refid$|fbclid$|gclid$|_gl$|mc_|_ga$|ebdssbdestsearch)/i.test(k)) u.searchParams.delete(k);
+    return u.toString().toLowerCase().replace(/\?$/, "").replace(/\/+$/, "");
+  } catch {
+    return url.trim().toLowerCase().replace(/\/+$/, "");
+  }
+}
+export const leadIdFor = (url: string) => `lead-${createHash("sha256").update(sameUrl(url)).digest("hex").slice(0, 16)}`;
+
+/** The same event under another link (its organiser's site and Eventbrite, say): same name and first day. */
+export function sameEvent(a: Pick<Lead, "name" | "startsAt">, b: Pick<Lead, "name" | "startsAt">): boolean {
+  const key = (l: Pick<Lead, "name" | "startsAt">) => `${l.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}|${l.startsAt?.slice(0, 10) ?? ""}`;
+  return Boolean(a.startsAt && b.startsAt) && key(a) === key(b);
+}
 
 // ---- Reading a page ----
 

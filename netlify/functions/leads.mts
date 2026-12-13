@@ -57,6 +57,9 @@ export default async (req: Request) => {
   const d = parsed.data;
 
   if (d.action === "search") {
+    // One search at a time, or two would read the same pages. A run older than 20 minutes has died.
+    const last = await lastLeadRun();
+    if (last?.running && Date.now() - Date.parse(last.at) < 20 * 60_000) return Response.json({ error: "A search is already running: watch it below." }, { status: 409 });
     // Netlify answers a background call with 202 at once; local dev runs it inline, so don't wait past 3s.
     const started = fetch(`${site}/.netlify/functions/leads-background`, { method: "POST", body: "{}" }).catch((e: Error) => e);
     const res = await Promise.race([started, new Promise<"running">((r) => setTimeout(() => r("running"), 3_000))]);

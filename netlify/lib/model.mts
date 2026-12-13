@@ -401,15 +401,19 @@ export type LeadRun = {
   sandbox: boolean;
   error?: string;
   running?: boolean;
-  /** While it runs: the read-only live view of String's browser tab, which reads the pages (an hour at most). */
-  watchUrl?: string;
-  watchUntil?: When;
-  /** What String did, newest last (the last 80 steps). */
+  /** While it runs: String's agents, each a browser tab with a read-only live view (an hour at most). */
+  agents?: LeadAgent[];
+  /** Pages not opened because this run had already opened them. */
+  repeats?: number;
+  /** What String did, newest last (the last 120 steps). */
   steps?: LeadStep[];
 };
 
-/** One step of a lead search, for the live log. */
-export type LeadStep = { at: When; text: string; url?: string };
+/** One String agent in a lead search: a String Browser tab that reads pages. */
+export type LeadAgent = { n: number; watchUrl?: string; watchUntil?: When };
+
+/** One step of a lead search, for the live log. `agent` is the agent's number when one agent did it. */
+export type LeadStep = { at: When; text: string; url?: string; agent?: number };
 
 /** POST /api/leads body. */
 export type LeadDecision =

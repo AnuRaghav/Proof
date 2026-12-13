@@ -162,15 +162,16 @@ function LeadDistance({ business, onChange }: { business: Business; onChange: ()
   );
 }
 
-/** What String is doing: its browser tab live while a search runs, and the steps it took. */
+/** What String is doing: each agent's browser tab live while a search runs, and the steps they took. */
 function SearchLog({ run, running }: { run: LeadRun; running: boolean }) {
   const steps = [...(run.steps ?? [])].reverse();
-  const live = running && run.watchUrl && (!run.watchUntil || Date.parse(run.watchUntil) > Date.now());
+  const agents = running ? (run.agents ?? []).filter((a) => a.watchUrl && (!a.watchUntil || Date.parse(a.watchUntil) > Date.now())) : [];
+  const tag = (n?: number) => (n ? <span className="mr-1.5 rounded bg-neutral-bg px-1.5 py-0.5 text-xs font-semibold text-ink-muted">Agent {n}</span> : null);
   const list = (
     <ol className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
       {steps.map((step, i) => (
-        <li key={`${step.at}-${i}`} className={cn("flex flex-col", i > 0 && running && "text-ink-muted")}>
-          <span>{step.text}</span>
+        <li key={`${step.at}-${i}`} className="flex flex-col">
+          <span>{tag(step.agent)}{step.text}</span>
           {step.url && (
             <a href={step.url} target="_blank" rel="noreferrer" className="truncate text-xs text-ink-muted underline-offset-2 hover:underline">
               {step.url.replace(/^https?:\/\/(www\.)?/, "")}
@@ -185,7 +186,9 @@ function SearchLog({ run, running }: { run: LeadRun; running: boolean }) {
     return (
       <Panel as="div" className="p-4">
         <details>
-          <summary className="cursor-pointer text-sm font-semibold">What String did on the last search · {steps.length} steps</summary>
+          <summary className="cursor-pointer text-sm font-semibold">
+            What String did on the last search · {steps.length} steps{run.repeats ? ` · ${run.repeats} repeat pages not opened again` : ""}
+          </summary>
           <div className="mt-3 max-h-80 overflow-y-auto">{list}</div>
         </details>
       </Panel>
@@ -198,20 +201,23 @@ function SearchLog({ run, running }: { run: LeadRun; running: boolean }) {
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-up opacity-60" />
           <span className="relative inline-flex size-2.5 rounded-full bg-up" />
         </span>
-        <p className="m-0 font-semibold">{live ? "Live: String's browser" : "String is searching"}</p>
-        <span className="text-sm text-ink-muted">{steps[0]?.text}</span>
+        <p className="m-0 font-semibold">{agents.length ? `Live: ${agents.length} String ${agents.length === 1 ? "agent" : "agents"} at work` : "String is searching"}</p>
       </div>
-      <div className={cn("grid gap-4", live && "lg:grid-cols-[2fr_1fr]")}>
-        {live && (
-          <iframe
-            src={run.watchUrl}
-            title="String's browser, live"
-            className="aspect-[1280/860] w-full rounded-md border border-line bg-neutral-bg"
-          />
-        )}
-        <div className={cn("overflow-y-auto", live ? "max-h-[28rem] lg:max-h-none lg:h-0 lg:min-h-full" : "max-h-80")}>{list}</div>
-      </div>
-      <p className="m-0 text-xs text-ink-muted">Watch only: String reads each page it opens here. Nothing is sent to anyone.</p>
+      {agents.length > 0 && (
+        <div className={cn("grid gap-3", agents.length > 1 && "md:grid-cols-2", agents.length > 2 && "xl:grid-cols-3")}>
+          {agents.map((a) => {
+            const doing = steps.find((s) => s.agent === a.n);
+            return (
+              <figure key={a.n} className="m-0 flex min-w-0 flex-col gap-1.5">
+                <iframe src={a.watchUrl} title={`String agent ${a.n}, live`} className="aspect-[1280/860] w-full rounded-md border border-line bg-neutral-bg" />
+                <figcaption className="truncate text-xs text-ink-muted">{tag(a.n)}{doing?.text ?? "Waiting for work"}</figcaption>
+              </figure>
+            );
+          })}
+        </div>
+      )}
+      <div className="max-h-72 overflow-y-auto">{list}</div>
+      <p className="m-0 text-xs text-ink-muted">Watch only: each agent reads the pages it opens here, and no page is opened twice. Nothing is sent to anyone.</p>
     </Panel>
   );
 }
