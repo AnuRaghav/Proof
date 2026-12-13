@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
 import { Field, Loaded, Panel, SandboxTag, inputClass } from "@/components/parts";
+import { WhopBadge, WhopTrust } from "@/components/WhopTrust";
 import { Button } from "@/components/ui/button";
 import { api, useData, type ShopView } from "@/lib/api";
 import { money } from "@/lib/format";
@@ -68,6 +69,7 @@ function ShopForm({ view, adId }: { view: ShopView; adId?: string }) {
           <h1 className="display m-0 text-[30px] leading-[1.1] font-normal">{business.name}</h1>
           {view.sandbox && <SandboxTag />}
         </div>
+        <WhopBadge sandbox={view.sandbox} className="w-fit" />
         <p className="m-0 text-sm text-ink-muted">
           Catering from {business.location.label}. Order {business.minNoticeHours >= 24 ? `${Math.ceil(business.minNoticeHours / 24)} days` : `${business.minNoticeHours} hours`} ahead
           {business.minOrderCents > 0 ? `, ${money(business.minOrderCents)} minimum` : ""}.
@@ -114,10 +116,10 @@ function ShopForm({ view, adId }: { view: ShopView; adId?: string }) {
       </Panel>
       {total > 0 && underMin && <p className="m-0 text-sm text-up">The minimum order is {money(business.minOrderCents)}.</p>}
       {error && <p role="alert" className="m-0 text-sm text-up">{error}</p>}
+      <WhopTrust shop={business.name} sandbox={view.sandbox} />
       <Button size="lg" disabled={busy || total === 0 || underMin || blocked || tooSoon} onClick={next}>
-        {busy ? "One moment…" : "Continue to pickup or delivery and pay"}
+        {busy ? "One moment…" : "Continue to pay with Whop"}
       </Button>
-      <p className="m-0 text-center text-xs text-ink-muted">{view.sandbox ? "Sandbox: no money moves." : "No account needed. Payment is handled by Whop."}</p>
     </>
   );
 }

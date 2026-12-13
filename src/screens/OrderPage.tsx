@@ -7,6 +7,7 @@ import { BuyerChat } from "@/components/BuyerChat";
 import { ChatThread, usePoll } from "@/components/ChatThread";
 import { ProofLogo } from "@/components/ProofLogo";
 import { ErrorNote, Loaded, Panel, SandboxTag } from "@/components/parts";
+import { WhopBadge, WhopTrust } from "@/components/WhopTrust";
 import { Button } from "@/components/ui/button";
 import { api, useData, type BuyerChatView, type CheckoutView, type Order, type Session } from "@/lib/api";
 import { signInUrl } from "@/screens/MyOrders";
@@ -63,6 +64,7 @@ function Header({ view }: { view: CheckoutView }) {
         <h1 className="display m-0 text-[30px] leading-[1.1] font-normal">{view.business.name}</h1>
         {view.sandbox && <SandboxTag />}
       </div>
+      <WhopBadge sandbox={view.sandbox} className="w-fit" />
       <p className="m-0 text-sm text-ink-muted">
         {request.eventAt ? `Catering for your event on ${whenNY(request.eventAt)}` : "Catering for your event"}
         {request.headcount ? ` · ${request.headcount} people` : ""}
@@ -198,16 +200,14 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: (buyerKey?: s
       {underMin && <p className="m-0 text-sm text-up">The minimum order is {money(business.minOrderCents)}.</p>}
       {error && <p role="alert" className="m-0 text-sm text-up">Payment didn't go through. {error}</p>}
 
+      {view.canPay !== false && <WhopTrust shop={business.name} sandbox={view.sandbox} />}
       {view.canPay === false ? (
         <p className="m-0 text-sm text-ink-muted">{business.name} can't take payment online yet. Reply to their message to order.</p>
       ) : (
         <Button size="lg" className="w-full" disabled={paying || underMin || total === 0} onClick={pay}>
-          {paying ? "Paying…" : `Pay ${money(deposit?.cents ?? total)}${deposit ? " deposit" : ""}${view.sandbox ? " (sandbox)" : " with Whop"}`}
+          {paying ? "Paying…" : `Pay ${money(deposit?.cents ?? total)}${deposit ? " deposit" : ""}${view.sandbox ? " with Whop (demo)" : " with Whop"}`}
         </Button>
       )}
-      <p className="m-0 text-center text-xs text-ink-muted">
-        {view.sandbox ? "Sandbox: no money moves." : "No account needed. Payment is handled by Whop."}
-      </p>
     </>
   );
 }
