@@ -2,8 +2,8 @@
 import { getStore } from "@netlify/blobs";
 import { requestIdFor, toRequest } from "./extract.mts";
 import type { SearchRun, SourceKind } from "./model.mts";
-import { getItem, listItems, putItem } from "./store.mts";
-import { SOURCES, isSandbox, searchSource } from "./string.mts";
+import { getItem, listItems, putItem, putShot } from "./store.mts";
+import { SOURCES, captureShot, isSandbox, searchSource } from "./string.mts";
 
 /** Most posts String's extractor reads per run, to bound cost and time (background functions get 15 min). */
 const MAX_EXTRACT = 25;
@@ -40,8 +40,9 @@ export async function runSearch(source: SourceKind, now = new Date()): Promise<S
         return null;
       });
       if (!req) { run.rejected++; continue; }
-      await putItem("requests", { ...req, id: isSandbox() ? req.id : requestIdFor(post.url) });
+      const saved = await putItem("requests", { ...req, id: isSandbox() ? req.id : requestIdFor(post.url) });
       run.saved++;
+      if (!isSandbox()) await attachShot(saved.id, post.url);
     }
   } catch (e) {
     run.error = (e as Error).message.slice(0, 300);
@@ -54,4 +55,13 @@ export async function runSearch(source: SourceKind, now = new Date()): Promise<S
 // The seed stores demo requests under readable ids (req-demo-…), not URL hashes.
 async function alreadySeeded(url: string) {
   return (await listItems("requests")).some((r) => r.url === url);
+}
+
+/** Best effort: a screenshot of the post for the owner to check. Block pages and failures are skipped. */
+async function attachShot(requestId: string, url: string) {
+  const shot = await captureShot(url).catch((e: Error) => ({ blocked: e.message }));
+  if ("blocked" in shot) return console.log(`finder: no screenshot of ${url}: ${shot.blocked}`);
+  await putShot(requestId, shot.bytes, shot.contentType);
+  const request = await getItem("requests", requestId);
+  if (request) await putItem("requests", { ...request, screenshotUrl: `/api/shot?request=${encodeURIComponent(requestId)}` });
 }

@@ -35,7 +35,7 @@ Catering is usually booked about a week ahead, so the screens are about **findin
   - Kids' birthday brunches.
   - Shiva platters and Yom Kippur break-fast.
   - Open houses.
-- **This month (sandbox):** 41 requests found, 9 matched to Sunshine, 6 replies sent, 3 orders won, $512.
+- **This month (sandbox):** 41 requests found, 11 matched to Sunshine (2 of them real r/Westchester posts), 6 replies sent, 3 orders won, $512.
 
 ## Screens
 

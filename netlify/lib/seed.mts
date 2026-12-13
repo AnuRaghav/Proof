@@ -5,7 +5,7 @@
 // are right whenever it is seeded. Re-seed (POST /api/seed) before a demo to reset them.
 //
 // The numbers are built so the code that counts them gets the brief's figures for the last 30 days:
-// 41 requests found, 9 matched to the bakery, 6 replies sent, 3 orders won, $512.
+// 41 requests found, 11 matched to the bakery (2 are real public posts), 6 replies sent, 3 orders won, $512.
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import type { Business, CateringRequest, Draft, Match, Order, Outcome, RawPost, SourceKind } from "./model.mts";
 import { clearStore, listItems, putItem } from "./store.mts";
@@ -100,6 +100,8 @@ function businesses(today: string): Business[] {
 type Spec = {
   id: string;
   source: SourceKind;
+  /** A real public post's address. Without one the post is made up and gets a sandbox address. */
+  url?: string;
   text: string;
   /** How long ago it was posted, in ms. Found two minutes later. */
   ago: number;
@@ -123,7 +125,7 @@ function toRequest(s: Spec, now: number): CateringRequest {
   return {
     id: s.id,
     source: s.source,
-    url: `https://sandbox.proof.example/${s.source}/${s.id}`,
+    url: s.url ?? `https://sandbox.proof.example/${s.source}/${s.id}`,
     postedAt,
     foundAt: new Date(now - s.ago + 2 * 60_000).toISOString(),
     text: s.text,
@@ -189,6 +191,58 @@ export function buildSeed(at = new Date()) {
             `Hi, we're so sorry for your loss. Sunshine Bagels in Ardsley can put together a platter for 30 for ${dayShort(cakeDay)}, ready from 7am ($95). We don't have gluten-free bagels on our menu; would regular bagels work, or would you like us to quote something gluten-free?`,
             [{ menuItemId: "rainbow-party-platter", quantity: 1 }],
             9500,
+            "drafted",
+          ),
+        },
+      ],
+    },
+    // Two real public posts from r/Westchester, word for word as String's search returned them, so the
+    // owner can open the original. Their posted times here are sandbox times, not Reddit's.
+    {
+      id: "req-real-wrap-platter",
+      source: "forum",
+      url: "https://www.reddit.com/r/Westchester/comments/1cy2dg6/lower_westchester_catering/",
+      text: "Hi! We're looking to get a sandwich/ wrap platter for a 30th birthday party, ~16 people. What's the best place for something like this?",
+      ago: 2 * HOUR,
+      wants: { food: "sandwich or wrap platter", headcount: 16, place: "Lower Westchester", diets: [] },
+      score: 0.62,
+      status: "matched",
+      matches: [
+        {
+          businessId: BAKERY_ID,
+          score: 0.58,
+          reasons: ["2 bagel platters feed 16", "posted in r/Westchester"],
+          warnings: ["no sandwich or wrap platters on the menu", "no date or town in the post"],
+          draft: draft(
+            "d-real-wrap-platter",
+            "Hi! Sunshine Bagels in Ardsley here. We don't do wraps, but 2 bagel platters (2 dozen bagels, 4 cream cheeses) feed 16 for $130, ready from 7am for pickup. If that works for the party, you can order and pay here:",
+            [{ menuItemId: "bagel-platter-12", quantity: 2 }],
+            13000,
+            "drafted",
+          ),
+        },
+      ],
+    },
+    {
+      id: "req-real-large-event",
+      source: "forum",
+      url: "https://www.reddit.com/r/Westchester/comments/1wcj16x/catering_for_large_events/",
+      text: "Where are you guys getting catering for large events. I'm expecting probably 30 kids and all of their adults!",
+      ago: 5 * HOUR,
+      wants: { food: "party food for 30 kids and their adults", headcount: 60, diets: [] },
+      score: 0.55,
+      status: "matched",
+      matches: [
+        {
+          businessId: BAKERY_ID,
+          score: 0.6,
+          reasons: ["rainbow platters suit kids' parties", "posted in r/Westchester"],
+          warnings: ["no date or town in the post", "headcount is a guess (30 kids plus adults)"],
+          draft: draft(
+            "d-real-large-event",
+            "Hi! Sunshine Bagels in Ardsley here. For 30 kids and their grown-ups, 2 rainbow bagel party platters feed about 60 for $190, and kids love them. Ready from 7am for pickup. Tell us the date, or order and pay here:",
+            [{ menuItemId: "rainbow-party-platter", quantity: 2 }],
+            19000,
             "drafted",
           ),
         },
@@ -298,13 +352,11 @@ export function buildSeed(at = new Date()) {
   const others: [SourceKind, number, string, string, number, boolean][] = [
     // source, days ago, text, food, headcount, matched to the sushi shop
     ["social_story", 0.3, "Sushi for a birthday dinner for 12 next week? Hartsdale area", "sushi", 12, true],
-    ["forum", 0.8, "Looking for someone to cater tacos for 50 at a block party", "tacos", 50, false],
     ["social_post", 1.2, "Who does dumplings for a office lunch of 30?", "dumplings", 30, false],
     ["web", 1.5, "Event listing: networking night for 80, catering needed", "finger food", 80, false],
     ["social_story", 1.7, "anyone know a good place for a sushi platter for 10 delivered to Scarsdale", "sushi", 10, true],
     ["yelp", 2.1, "Quote request: Indian food for 40, dinner next week", "indian", 40, false],
     ["social_post", 2.4, "Need pizza for 60 kids at a school event", "pizza", 60, false],
-    ["forum", 2.9, "Vegan catering for a 20-person workshop?", "vegan lunch", 20, false],
     ["social_story", 3.1, "Sushi night for the team (15 ppl) next week, recs?", "sushi", 15, true],
     ["direct", 3.4, "Can anyone do BBQ for 35 in Yonkers?", "bbq", 35, false],
     ["web", 3.8, "New coworking space opening, wants a lunch caterer for 100", "lunch", 100, false],

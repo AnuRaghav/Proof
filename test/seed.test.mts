@@ -15,9 +15,9 @@ test("every record fits its schema and is marked sandbox", () => {
   for (const o of seed.outcomes) assert.equal(OutcomeSchema.parse(o).sandbox, true);
 });
 
-test("the month adds up: 41 found, 9 matched, 6 replies sent, 3 orders, $512", () => {
+test("the month adds up: 41 found, 11 matched, 6 replies sent, 3 orders, $512", () => {
   assert.equal(seed.requests.length, 41);
-  assert.equal(mine.length, 9);
+  assert.equal(mine.length, 11);
   assert.equal(mine.filter((m) => m.draft?.status === "sent").length, 6);
   assert.equal(seed.orders.length, 3);
   assert.equal(seed.orders.reduce((sum, o) => sum + o.totalCents, 0), 51200);

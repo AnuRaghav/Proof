@@ -134,3 +134,52 @@ export async function searchSource(source: SourceKind): Promise<RawPost[]> {
   const seen = new Set<string>();
   return posts.filter((p) => p.url && p.text && !seen.has(p.url) && seen.add(p.url));
 }
+
+// Pages a site serves to bots instead of the post. String answers 200 for these too, so a capture
+// that hits one is dropped rather than shown to the owner as if it were the post.
+const BLOCK_MARKERS = [
+  /prove your humanity/i,
+  /verify (that )?you are (a )?human/i,
+  /are you a robot/i,
+  /captcha/i,
+  /access denied/i,
+  /this content isn.t available/i,
+  /log in to continue/i,
+  /you must (log|sign) in/i,
+  /page (you.re looking for|not found)/i,
+];
+
+/** The reason a fetched page is a bot wall, login wall or error page, or null if it looks like the post. */
+export function blockedReason(statusCode: number, html: string): string | null {
+  if (statusCode !== 200) return `the site answered ${statusCode}`;
+  const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ");
+  const hit = BLOCK_MARKERS.find((m) => m.test(text));
+  return hit ? `the site showed a block page (${text.match(hit)![0]})` : null;
+}
+
+/**
+ * Screenshot a public post with String (POST /v1/fetch with a screenshot action). Returns the image,
+ * or { blocked } when the site served a captcha, login wall or error page instead of the post.
+ * Needs STRING_API_KEY; there is no sandbox screenshot.
+ */
+export async function captureShot(url: string): Promise<{ bytes: Uint8Array; contentType: string } | { blocked: string }> {
+  const key = process.env.STRING_API_KEY;
+  if (!key) return { blocked: "no STRING_API_KEY set" };
+  const res = await fetch("https://request.usestring.ai/v1/fetch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ url, actions: [
+      // Close sign-up pop-ups that cover public posts (Threads, Instagram), then let the page settle.
+      { type: "press", key: "Escape", onError: "continue" },
+      { type: "wait", milliseconds: 1500 },
+      { type: "screenshot", quality: 80 },
+    ] }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!res.ok) throw new Error(`String ${res.status}: ${await res.text()}`);
+  const page = (await res.json()) as { statusCode: number; data?: string; screenshot?: { format: string; base64: string } };
+  const blocked = blockedReason(page.statusCode, page.data ?? "");
+  if (blocked) return { blocked };
+  if (!page.screenshot) return { blocked: "String returned no screenshot" };
+  return { bytes: Buffer.from(page.screenshot.base64, "base64"), contentType: `image/${page.screenshot.format}` };
+}
