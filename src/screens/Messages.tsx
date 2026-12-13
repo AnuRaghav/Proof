@@ -26,7 +26,7 @@ export function MessagesTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <TabIntro text="Buyers who order pay through Whop, and you talk to them here in your Whop chat. Only you write these messages; Proof never messages a buyer by itself." />
+      <TabIntro text="Messaging by Whop" />
       <Loaded state={chats}>
         {(c) => (
           <Loaded state={orders}>
