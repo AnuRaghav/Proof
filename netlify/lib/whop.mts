@@ -529,7 +529,7 @@ export async function pushOwner(business: Business, note: { title: string; conte
  * to the organiser. Returns the link to pay. Sandbox: the usual order page, where "Pay (sandbox)" works.
  * Safe to repeat: the ids come from the lead and business, and Whop dedupes on the idempotency keys.
  */
-export async function invoiceLead(business: Business, lead: Lead, email: LeadEmail, site: string): Promise<{ draftId: string; payUrl: string }> {
+export async function invoiceLead(business: Business, lead: Lead, email: LeadEmail, site: string): Promise<{ draftId: string; payUrl: string; invoiced: boolean }> {
   if (!email.to) throw new Error("This lead has no email address to invoice.");
   const key = createHash("sha256").update(`${lead.id}|${business.id}`).digest("hex").slice(0, 16);
   const draftId = `d-lead-${key}`;
@@ -584,7 +584,7 @@ export async function invoiceLead(business: Business, lead: Lead, email: LeadEma
     };
     await putItem("requests", request);
   }
-  return { draftId, payUrl };
+  return { draftId, payUrl, invoiced: !sandbox };
 }
 
 /** Whether a lead invoice's order is already recorded (Whop may report it as invoice.paid and payment.succeeded). */

@@ -455,9 +455,10 @@ export function checkLead(lead: Lead, business: Business, now = new Date()): Lea
 // ---- The email ----
 
 /** The email's menu link, swapped for the invoice: the organiser orders and pays there. */
-export const withPayLink = (body: string, payUrl: string) => {
-  const line = `Order and pay online (Whop has emailed you this invoice too): ${payUrl}`;
-  return /^Menu and ordering: .*$/m.test(body) ? body.replace(/^Menu and ordering: .*$/m, line) : `${body}\n\n${line}`;
+export const withPayLink = (body: string, payUrl: string, invoiced = true) => {
+  const line = `Order and pay online${invoiced ? " (Whop has emailed you this invoice too)" : ""}: ${payUrl}`;
+  const old = /^(Menu and ordering|Order and pay online)\b.*$/m;
+  return old.test(body) ? body.replace(old, line) : `${body}\n\n${line}`;
 };
 
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;

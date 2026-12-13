@@ -104,12 +104,13 @@ export default async (req: Request) => {
     next = { ...rest, subject: d.subject, body: d.body, ...(d.to ? { to: d.to } : {}) };
   } else if (d.action === "approve" || d.action === "link") {
     if (d.action === "approve" && email.status !== "drafted") return refuse(`This email is already ${email.status}`);
-    if (d.action === "link" && (email.status !== "approved" || !email.to || email.payUrl)) return refuse("Only an approved email with an address and no order link yet can get one");
+    // Repeating it is safe: the invoice ids come from the lead, so Whop doesn't make a second one.
+    if (d.action === "link" && (email.status !== "approved" || !email.to)) return refuse("Only an approved email with an address can get an order link");
     next = d.action === "approve" ? { ...email, status: "approved", decidedAt: now } : email;
     if (email.to) {
       try {
-        const { draftId, payUrl } = await invoiceLead(business, lead, email, site);
-        next = { ...next, draftId, payUrl, body: withPayLink(email.body, payUrl) };
+        const { draftId, payUrl, invoiced } = await invoiceLead(business, lead, email, site);
+        next = { ...next, draftId, payUrl, body: withPayLink(email.body, payUrl, invoiced) };
       } catch (e) {
         console.error("leads: invoice failed", e);
         return Response.json({ error: `Couldn't send the Whop invoice: ${(e as Error).message}` }, { status: 502 });

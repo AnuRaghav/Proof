@@ -422,4 +422,6 @@ test("approving a lead email swaps its menu link for the invoice link", async ()
   assert.equal(withPayLink(body, "https://whop.com/pay/inv_1"), "Hi,\n\nOrder and pay online (Whop has emailed you this invoice too): https://whop.com/pay/inv_1\n\nThanks,");
   // An owner who deleted the line still gets the link, at the end.
   assert.match(withPayLink("Hi,\n\nThanks,", "https://whop.com/pay/inv_1"), /Thanks,\n\nOrder and pay online .*inv_1$/);
+  // Sandbox: no invoice went out, so the line doesn't claim one; and a second swap replaces the first.
+  assert.equal(withPayLink(withPayLink(body, "https://whop.com/pay/inv_1"), "/#/o/d-1", false), "Hi,\n\nOrder and pay online: /#/o/d-1\n\nThanks,");
 });
