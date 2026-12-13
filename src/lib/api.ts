@@ -2,6 +2,7 @@
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import { useCallback, useEffect, useState } from "react";
 import type {
+  BuyerMessage,
   Business,
   BusinessList,
   CheckoutRequest,
@@ -49,6 +50,8 @@ export const api = {
   checkout: (draftId: string) => request<CheckoutView>(`/api/checkout?draft=${q(draftId)}`),
   /** Start paying: a Whop url to open, or (sandboxPay) the order it created. */
   startCheckout: (order: CheckoutRequest) => post<CheckoutStart>("/api/checkout", order),
+  /** The owner's message to a paying buyer, through Whop chat. Sandbox orders send nothing. */
+  messageBuyer: (message: BuyerMessage) => post<{ sent: boolean; sandbox: boolean }>("/api/message", message),
   /** Create a business; name is required. */
   createBusiness: (fields: BusinessUpdate & { name: string }) => post<Business>("/api/business", fields),
   /** Wipes and rewrites the sandbox data (demo reset). */

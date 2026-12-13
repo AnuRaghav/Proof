@@ -41,7 +41,7 @@ Built 2026-12-12 by Zach, straight on `main` (no `track-c-business` branch).
 
 ## Environment variables
 
-`WHOP_API_KEY`, `WHOP_WEBHOOK_SECRET` (the `ws_…` secret), optional `WHOP_PRODUCT_ID`, optional `WHOP_API_BASE` (Whop sandbox). Without `WHOP_API_KEY` everything is sandbox.
+`WHOP_API_KEY`, `WHOP_WEBHOOK_SECRET` (the `ws_…` secret), optional `WHOP_PRODUCT_ID`, optional `WHOP_COMPANY_ID` (fallback `biz_…` for businesses that haven't connected their own Whop account), optional `WHOP_API_BASE` (Whop sandbox). Without `WHOP_API_KEY` everything is sandbox.
 
 ## For other tracks
 

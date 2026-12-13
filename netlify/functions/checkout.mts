@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { CheckoutRequest, CheckoutStart, CheckoutView } from "../lib/model.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { findDraft, getItem } from "../lib/store.mts";
-import { isSandbox, paidOrderFor, priceOrder, recordPayment, startWhopCheckout } from "../lib/whop.mts";
+import { isSandbox, paidOrderFor, priceOrder, recordPayment, startWhopCheckout, whopAccount } from "../lib/whop.mts";
 
 const CheckoutRequestSchema = z.object({
   draftId: z.string().min(1),
@@ -46,7 +46,7 @@ export default async (req: Request) => {
       request: { eventAt: request.wants.eventAt, headcount: request.wants.headcount, place: request.wants.place },
       draft: { items, totalCents, status, paymentUrl },
       sandbox: sandboxed,
-      canPay: sandboxed || Boolean(business.whopCompanyId),
+      canPay: sandboxed || Boolean(whopAccount(business)),
       ...(paid && { paid: { orderId: paid.id, totalCents: paid.totalCents, fulfilment: paid.fulfilment } }),
     };
     return Response.json(view);

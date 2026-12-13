@@ -1,6 +1,8 @@
 // Track C owns this file. Upcoming orders, a calendar of the next four weeks, and the prep sheet for a day.
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Loaded, Page, Panel, Pill, SandboxTag } from "@/components/parts";
+import { Button } from "@/components/ui/button";
 import { api, type Business, type Order } from "@/lib/api";
 import { useBusinessData } from "@/lib/business";
 import { foundWhere, money, whenNY } from "@/lib/format";
@@ -114,6 +116,38 @@ function OrderRow({ order: o, name, onPick }: { order: Order; name: (id: string)
       <span className="text-ink-muted">
         {o.fulfilment} · <span className="num">{money(o.totalCents)}</span> · found {foundWhere[o.source]}
       </span>
+      {o.whopUserId && <MessageBuyer order={o} />}
+    </div>
+  );
+}
+
+/** The owner's own message to the buyer, sent through Whop chat. Typing and sending it is the owner's approval. */
+function MessageBuyer({ order }: { order: Order }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    setBusy(true);
+    try {
+      await api.messageBuyer({ businessId: order.businessId, orderId: order.id, text: text.trim() });
+      setText("");
+      toast.success("Sent to the buyer on Whop.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-1 flex gap-2">
+      <input
+        aria-label="Message the buyer"
+        placeholder="Message the buyer on Whop"
+        className="min-h-11 min-w-0 flex-1 rounded-md border border-line bg-transparent px-2"
+        value={text}
+        maxLength={5000}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <Button variant="glass" className="min-h-11" disabled={busy || !text.trim()} onClick={send}>Send</Button>
     </div>
   );
 }

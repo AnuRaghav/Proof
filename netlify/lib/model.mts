@@ -53,6 +53,8 @@ export type CateringRequest = {
   foundAt: When;
   /** The words of the request as posted; no profile data about the poster. */
   text: string;
+  /** Screenshot of the public post as String found it (/api/shot?request=…), so the owner can check it. */
+  screenshotUrl?: string;
   wants: {
     food?: string;
     headcount?: number;
@@ -103,6 +105,8 @@ export type Order = {
   eventAt: When;
   fulfilment: "pickup" | "delivery";
   whopPaymentId: string;
+  /** The buyer's Whop user, so the owner can message them through Whop. Missing for sandbox orders. */
+  whopUserId?: string;
   status: "paid" | "ready" | "done" | "refunded";
   source: SourceKind;
   /** When Whop reported the payment. */
@@ -228,3 +232,6 @@ export type SearchRun = {
   sandbox: boolean;
   error?: string;
 };
+
+/** POST /api/message body: the owner's own message to a paying buyer, sent through Whop chat. */
+export type BuyerMessage = { businessId: Id; orderId: Id; text: string };

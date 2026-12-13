@@ -64,6 +64,7 @@ export const CateringRequestSchema = z.object({
   postedAt: when,
   foundAt: when,
   text: z.string(),
+  screenshotUrl: z.string().optional(),
   wants: z.object({
     food: z.string().optional(),
     headcount: z.number().int().positive().optional(),
@@ -87,6 +88,7 @@ export const OrderSchema = z.object({
   eventAt: when,
   fulfilment: z.enum(["pickup", "delivery"]),
   whopPaymentId: z.string(),
+  whopUserId: z.string().optional(),
   status: z.enum(["paid", "ready", "done", "refunded"]),
   source: SourceKindSchema,
   paidAt: when.optional(),
@@ -169,4 +171,19 @@ export async function findDraft(draftId: string): Promise<{ request: CateringReq
     if (match?.draft) return { request, match: match as Match & { draft: Draft } };
   }
   return null;
+}
+
+// ---- Post screenshots (binary, so outside the JSON stores above) ----
+
+const shots = () => getStore({ name: "shots", consistency: "strong" });
+
+/** Saves a request's post screenshot under the request id. */
+export async function putShot(requestId: string, bytes: Uint8Array, contentType: string) {
+  await shots().set(requestId, new Blob([new Uint8Array(bytes)], { type: contentType }), { metadata: { contentType } });
+}
+
+/** A request's post screenshot, or null. */
+export async function getShot(requestId: string): Promise<{ data: ArrayBuffer; contentType: string } | null> {
+  const found = await shots().getWithMetadata(requestId, { type: "arrayBuffer" });
+  return found ? { data: found.data, contentType: String(found.metadata.contentType ?? "image/jpeg") } : null;
 }

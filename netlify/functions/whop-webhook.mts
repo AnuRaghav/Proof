@@ -26,6 +26,7 @@ export default async (req: Request) => {
       items,
       fulfilment: meta.fulfilment === "delivery" ? "delivery" : "pickup",
       paymentId: payment.id,
+      whopUserId: payment.user?.id ?? undefined,
       totalCents,
       paidAt: event.timestamp,
       sandbox: false,

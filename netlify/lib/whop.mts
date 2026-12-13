@@ -12,6 +12,9 @@ export const isSandbox = () => !process.env.WHOP_API_KEY;
 const apiBase = () => process.env.WHOP_API_BASE ?? "https://api.whop.com/api/v1";
 const site = () => process.env.URL ?? "";
 
+// shortcut: businesses without their own Whop account are paid into WHOP_COMPANY_ID (ours); drop it once each business connects Whop in Setup.
+export const whopAccount = (business: Business) => business.whopCompanyId ?? process.env.WHOP_COMPANY_ID;
+
 /** What the buyer is paying for; copied onto the Whop payment so the webhook can build the order. */
 export type CheckoutMeta = { draftId: string; items: Order["items"]; fulfilment: Order["fulfilment"] };
 
@@ -33,12 +36,13 @@ export async function createCheckout(draft: Draft, _business: Business): Promise
 export async function startWhopCheckout(business: Business, totalCents: number, meta: CheckoutMeta): Promise<string> {
   const key = process.env.WHOP_API_KEY;
   if (!key) throw new Error("Whop isn't set up (no WHOP_API_KEY)");
-  if (!business.whopCompanyId) throw new Error(`${business.name} hasn't connected Whop yet`);
+  const accountId = whopAccount(business);
+  if (!accountId) throw new Error(`${business.name} hasn't connected Whop yet`);
   const res = await fetch(`${apiBase()}/checkout_configurations`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `${meta.draftId}-${totalCents}-${meta.fulfilment}` },
     body: JSON.stringify({
-      account_id: business.whopCompanyId,
+      account_id: accountId,
       variant: {
         ...(process.env.WHOP_PRODUCT_ID && { product_id: process.env.WHOP_PRODUCT_ID }),
         initial_price: totalCents / 100,
@@ -91,7 +95,7 @@ export function priceOrder(business: Business, items: Order["items"]): number {
  * Record a payment: creates the Order, marks the draft sent (the buyer clearly got the reply) and saves
  * an Outcome "paid". Idempotent on paymentId, because Whop delivers webhooks at least once.
  */
-export async function recordPayment(p: { draftId: string; items: Order["items"]; fulfilment: Order["fulfilment"]; paymentId: string; totalCents: number; paidAt?: string; sandbox: boolean }): Promise<Order> {
+export async function recordPayment(p: { draftId: string; items: Order["items"]; fulfilment: Order["fulfilment"]; paymentId: string; whopUserId?: string; totalCents: number; paidAt?: string; sandbox: boolean }): Promise<Order> {
   const orderId = `ord-${p.paymentId}`;
   const existing = await getItem("orders", orderId);
   if (existing) return existing;
@@ -109,6 +113,7 @@ export async function recordPayment(p: { draftId: string; items: Order["items"];
     eventAt: request.wants.eventAt ?? paidAt,
     fulfilment: p.fulfilment,
     whopPaymentId: p.paymentId,
+    ...(p.whopUserId && { whopUserId: p.whopUserId }),
     status: "paid",
     source: request.source,
     paidAt,
@@ -127,4 +132,29 @@ export async function recordPayment(p: { draftId: string; items: Order["items"];
 /** The order already paid for this draft, if any. */
 export async function paidOrderFor(request: CateringRequest, businessId: string): Promise<Order | null> {
   return (await listItems("orders")).find((o) => o.requestId === request.id && o.businessId === businessId) ?? null;
+}
+
+/**
+ * Sends the owner's message to the buyer of a paid order, in a Whop support chat between the business and them.
+ * Only call it with text the owner wrote or approved: nothing reaches a buyer without the owner (CLAUDE.md).
+ * Not yet tried against a live account: Whop's docs don't say whether the buyer must accept the chat first.
+ */
+export async function messageBuyer(business: Business, order: Order, text: string): Promise<void> {
+  const key = process.env.WHOP_API_KEY;
+  const accountId = whopAccount(business);
+  if (!key || !accountId || !order.whopUserId) throw new Error("This buyer can't be messaged through Whop.");
+  const call = async (path: string, body: unknown) => {
+    const res = await fetch(`${apiBase()}${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`Whop ${path} answered ${res.status}${json?.error?.message ? `: ${json.error.message}` : ""}`);
+    return json;
+  };
+  // Whop returns the existing chat when one is already open with this buyer, so this is safe to repeat.
+  const channel = await call("/channels", { kind: "support", account_id: accountId, customer_user_id: order.whopUserId });
+  await call("/messages", { channel_id: channel.id, content: text });
 }
