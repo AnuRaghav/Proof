@@ -2,8 +2,8 @@
 // Whop API (checked 2026-12-12, docs.whop.com): POST /api/v1/checkout_configurations returns purchase_url;
 // webhooks are signed Standard-Webhooks style (see verifyWebhook). Field names for the inline price
 // are not fully confirmed in Whop's docs: test against WHOP_API_BASE=https://sandbox-api.whop.com/api/v1 first.
-import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Business, CateringRequest, Dispute, Draft, Order, PromoCode } from "./model.mts";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import type { Business, CateringRequest, Dispute, Draft, Lead, LeadEmail, Order, PromoCode } from "./model.mts";
 import { findPromo, paidCents, planPromoCodes } from "./offers.mts";
 import { findDraft, getItem, listItems, putItem } from "./store.mts";
 import { buyerKey } from "./buyer.mts";
@@ -400,6 +400,7 @@ export async function applyWhopEvent(event: { type: string; data?: Record<string
       const meta = data.metadata ?? {};
       if (meta.kind === "balance" && meta.orderId) return markBalancePaid({ orderId: meta.orderId, paymentId: data.id, paidAt: data.paid_at ?? event.timestamp });
       if (!meta.draftId) return `payment ${data.id} has no draftId, not ours`;
+      if (meta.kind === "lead" && (await leadPaid(meta.draftId))) return `lead invoice ${meta.draftId} already recorded`;
       const items = typeof meta.items === "string" ? JSON.parse(meta.items) : meta.items;
       const order = await recordPayment({
         draftId: meta.draftId,
@@ -441,6 +442,7 @@ export async function applyWhopEvent(event: { type: string; data?: Record<string
       return orders.length ? `dispute on ${orders.map((o) => o.id).join(", ")}` : `dispute on payment ${paymentId}, not ours`;
     }
     case "invoice.paid":
+      if (data.metadata?.kind === "lead") return recordLeadInvoice(data, event.timestamp);
       return markBalancePaid({ invoiceId: data.id, paymentId: data.payment?.id, paidAt: event.timestamp });
     case "invoice.past_due":
     case "invoice.voided": {
@@ -517,4 +519,93 @@ export async function pushOwner(business: Business, note: { title: string; conte
     console.error(`push: couldn't alert ${business.name}`, e);
     return false;
   }
+}
+
+// ---- Leads: the offer comes with a Whop invoice for the suggested order ----
+
+/**
+ * On the owner's approval of a lead email that has an address: makes a "direct" request with the suggested order
+ * (so payment and Orders work as for replies), then a Whop invoice with one line per menu item that Whop emails
+ * to the organiser. Returns the link to pay. Sandbox: the usual order page, where "Pay (sandbox)" works.
+ * Safe to repeat: the ids come from the lead and business, and Whop dedupes on the idempotency keys.
+ */
+export async function invoiceLead(business: Business, lead: Lead, email: LeadEmail, site: string): Promise<{ draftId: string; payUrl: string }> {
+  if (!email.to) throw new Error("This lead has no email address to invoice.");
+  const key = createHash("sha256").update(`${lead.id}|${business.id}`).digest("hex").slice(0, 16);
+  const draftId = `d-lead-${key}`;
+  const items = email.items.filter((i) => i.quantity > 0);
+  if (!items.length) throw new Error("The email suggests no items to invoice. Edit it, or send it without an invoice.");
+  const totalCents = priceOrder(business, items);
+  const now = new Date().toISOString();
+  const sandbox = Boolean(business.sandbox || lead.sandbox || isSandbox());
+  const eventAt = lead.startsAt && Date.parse(lead.startsAt) > Date.now() ? lead.startsAt : undefined;
+
+  let payUrl = `${site}/#/o/${draftId}`;
+  if (!sandbox) {
+    const accountId = whopAccount(business);
+    if (!accountId) throw new Error(`${business.name} hasn't connected Whop yet`);
+    const menu = new Map(business.menu.map((m) => [m.id, m]));
+    const day = eventAt ? new Date(eventAt).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }) : undefined;
+    const invoice = await whopApi<{ id: string; checkout_link?: string | null }>(
+      "/invoices",
+      {
+        account_id: accountId,
+        email_address: email.to,
+        items: items.map((i) => {
+          const m = menu.get(i.menuItemId)!;
+          return { quantity: i.quantity, variant: { currency: "usd", billing_type: "one_time", initial_price: m.priceCents / 100, title: m.name.slice(0, 80) } };
+        }),
+        // Due before the event, or in a week when the page gave no date.
+        due_at: eventAt ?? new Date(Date.now() + 7 * DAY).toISOString(),
+        time_zone: "America/New_York",
+        memo: `Catering for ${lead.name}${day ? ` on ${day}` : ""} from ${business.name}. Reply to ${business.name}'s email to change anything.`,
+        metadata: { kind: "lead", draftId, items: JSON.stringify(items), fulfilment: "delivery" },
+      },
+      { idempotencyKey: `lead-invoice-${key}` },
+    );
+    await whopApi(`/invoices/${invoice.id}/send`, {}, { idempotencyKey: `send-${invoice.id}` });
+    if (invoice.checkout_link) payUrl = invoice.checkout_link;
+  }
+
+  if (!(await getItem("requests", `req-lead-${key}`))) {
+    const request: CateringRequest = {
+      id: `req-lead-${key}`,
+      source: "direct",
+      url: lead.url,
+      postedAt: now,
+      foundAt: now,
+      text: `Invoiced from your offer to ${lead.name}.`,
+      wants: { ...(eventAt && { eventAt }), ...(lead.headcount && { headcount: lead.headcount }), ...(lead.place && { place: lead.place }), diets: [] },
+      score: 1,
+      status: "matched",
+      // The owner approved the offer; the invoice is what went out.
+      matches: [{ businessId: business.id, score: 1, reasons: [`your offer to ${lead.name}`], draft: { id: draftId, message: email.body, items, totalCents, status: "sent", approvedBy: "app", decidedAt: now, paymentUrl: payUrl } }],
+      ...(sandbox && { sandbox: true }),
+    };
+    await putItem("requests", request);
+  }
+  return { draftId, payUrl };
+}
+
+/** Whether a lead invoice's order is already recorded (Whop may report it as invoice.paid and payment.succeeded). */
+async function leadPaid(draftId: string): Promise<boolean> {
+  const found = await findDraft(draftId);
+  return Boolean(found && (await paidOrderFor(found.request, found.match.businessId)));
+}
+
+async function recordLeadInvoice(data: Record<string, any>, paidAt?: string): Promise<string> {
+  const meta = data.metadata;
+  if (!meta.draftId || (await leadPaid(meta.draftId))) return `lead invoice ${data.id} already recorded`;
+  const found = await findDraft(meta.draftId);
+  if (!found) return `lead invoice ${data.id}: no draft ${meta.draftId}`;
+  const order = await recordPayment({
+    draftId: meta.draftId,
+    items: typeof meta.items === "string" ? JSON.parse(meta.items) : found.match.draft.items,
+    fulfilment: meta.fulfilment === "pickup" ? "pickup" : "delivery",
+    paymentId: data.payment?.id ?? data.id,
+    totalCents: centsOf(data.total) || found.match.draft.totalCents,
+    paidAt,
+    sandbox: false,
+  });
+  return `order ${order.id} recorded from lead invoice ${data.id}`;
 }

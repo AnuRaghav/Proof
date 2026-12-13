@@ -454,6 +454,12 @@ export function checkLead(lead: Lead, business: Business, now = new Date()): Lea
 
 // ---- The email ----
 
+/** The email's menu link, swapped for the invoice: the organiser orders and pays there. */
+export const withPayLink = (body: string, payUrl: string) => {
+  const line = `Order and pay online (Whop has emailed you this invoice too): ${payUrl}`;
+  return /^Menu and ordering: .*$/m.test(body) ? body.replace(/^Menu and ordering: .*$/m, line) : `${body}\n\n${line}`;
+};
+
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const itemName = (name: string) => name.replace(/\s*\(.*?\)\s*/g, " ").trim().replace(/^\w/, (c) => c.toLowerCase());
 

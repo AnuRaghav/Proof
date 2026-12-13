@@ -219,6 +219,8 @@ export const LeadSchema = z.object({
           status: z.enum(["drafted", "approved", "sent", "declined"]),
           decidedAt: when.optional(),
           sentAt: when.optional(),
+          payUrl: z.string().optional(),
+          draftId: id.optional(),
         })
         .optional(),
     }),

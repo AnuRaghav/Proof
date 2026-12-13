@@ -415,3 +415,11 @@ test("social posts that won't eat are left out, and map sites' addresses never c
   assert.deepEqual(emailsIn("<p>help@mapquest.com · events@wca4kids.org · info@yelp.com</p>"), ["events@wca4kids.org"]);
 });
 
+
+test("approving a lead email swaps its menu link for the invoice link", async () => {
+  const { withPayLink } = await import("../netlify/lib/leads.mts");
+  const body = "Hi,\n\nMenu and ordering: https://x/#/b/shop\n\nThanks,";
+  assert.equal(withPayLink(body, "https://whop.com/pay/inv_1"), "Hi,\n\nOrder and pay online (Whop has emailed you this invoice too): https://whop.com/pay/inv_1\n\nThanks,");
+  // An owner who deleted the line still gets the link, at the end.
+  assert.match(withPayLink("Hi,\n\nThanks,", "https://whop.com/pay/inv_1"), /Thanks,\n\nOrder and pay online .*inv_1$/);
+});

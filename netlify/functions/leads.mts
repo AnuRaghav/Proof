@@ -1,5 +1,6 @@
 // Leads (docs/feature-leads.md). The owner's leads and their decisions on the offer emails.
-// Nothing is sent from here: "approve" readies the email, the owner sends it from their own email, then "sent".
+// "approve" readies the email, and when it has an address Whop emails the organiser an invoice for the suggested
+// order (the owner's approval is the go-ahead); the owner sends the email itself from their own email, then "sent".
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import { addLeadFromLink, ensureLeadSeed, lastLeadRun, matchLeads } from "../lib/lead-run.mts";
@@ -8,6 +9,8 @@ import type { Lead, LeadDecision, LeadEmail, LeadsResponse } from "../lib/model.
 import { ensureSeed } from "../lib/seed.mts";
 import { getItem, listItems, putItem } from "../lib/store.mts";
 import { isSandbox } from "../lib/string.mts";
+import { invoiceLead } from "../lib/whop.mts";
+import { withPayLink } from "../lib/leads.mts";
 
 const businessId = z.string().min(1);
 const leadId = z.string().min(1);
@@ -101,6 +104,15 @@ export default async (req: Request) => {
   } else if (d.action === "approve") {
     if (email.status !== "drafted") return refuse(`This email is already ${email.status}`);
     next = { ...email, status: "approved", decidedAt: now };
+    if (email.to) {
+      try {
+        const { draftId, payUrl } = await invoiceLead(business, lead, email, site);
+        next = { ...next, draftId, payUrl, body: withPayLink(email.body, payUrl) };
+      } catch (e) {
+        console.error("leads: invoice failed", e);
+        return Response.json({ error: `Couldn't send the Whop invoice: ${(e as Error).message}` }, { status: 502 });
+      }
+    }
   } else if (d.action === "decline") {
     if (email.status === "sent" || email.status === "declined") return refuse(`This email is already ${email.status}`);
     next = { ...email, status: "declined", decidedAt: now };

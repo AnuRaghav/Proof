@@ -528,6 +528,9 @@ export type LeadEmail = {
   status: "drafted" | "approved" | "sent" | "declined";
   decidedAt?: When;
   sentAt?: When;
+  /** Set on approval when the email has an address: the Whop invoice link (or, sandbox, the order page) and its draft. */
+  payUrl?: string;
+  draftId?: Id;
 };
 
 /** One lead as one business sees it. */

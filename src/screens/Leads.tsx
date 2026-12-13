@@ -287,7 +287,7 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
     setBusy(true);
     try {
       await api.decideLead(action === "edit" ? { action, businessId: business.id, leadId: lead.id, subject, body, to } : { action, businessId: business.id, leadId: lead.id });
-      if (action === "approve") toast.success(email?.to ? "Approved. Open it in your email and send it." : lead.contactPhone ? "Approved. Call them, and use the email as your notes." : "Approved. Copy it and send it through their page.");
+      if (action === "approve") toast.success(email?.to ? "Approved. Whop emailed them the invoice; now send your email too." : lead.contactPhone ? "Approved. Call them, and use the email as your notes." : "Approved. Copy it and send it through their page.");
       if (action === "sent") toast.success("Marked as sent.");
       if (action === "decline") toast("Declined. Nothing was sent.");
       setEditing(false);
