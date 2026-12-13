@@ -39,6 +39,12 @@ Built 2026-12-12 by Zach (Anu's track, taken over), straight on `main`. **Run ag
   - The extractor is good at the yes/no and numbers but poor at text: food came back `null` or `","`, and cuisines landed in diets. `buildRequest` now keeps diets from a known list, turns the rest into the food, drops junk text, and reads food and headcount from the post when String misses them. It also drops posts String marks as outside the New York area.
 - **Local dev:** the Netlify Vite plugin doesn't read `.env`, so `vite.config.ts` loads it into the functions' environment. Locally a background run happens inline (about 2 minutes for all sources); "Search now" returns after 3 s either way.
 
+## Not paying twice
+
+- A post String turns down is remembered (`runs` store, `rejected/<id>`) and skipped on later runs. A post String failed to read is not remembered, so it's retried. Checked live: a second social-posts run skipped all 10 posts without calling String.
+- Code also drops, before paying String: caterers advertising or people hiring staff (`sellerOrHiring`), and people looking for a venue that allows outside catering (`wantsSomethingElse`). String's extractor said yes to both even when told not to.
+- Links that stay String redirect links are dropped: the owner can't open them and they'd look new every run.
+
 ## Still to do
 
 - Few real requests per run so far (2 of 48 posts). Worth widening the subreddits and Google queries, and running the extractor on comments.

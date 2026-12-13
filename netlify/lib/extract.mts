@@ -19,8 +19,16 @@ export function looksLikeRequest(post: RawPost, now = new Date()): boolean {
   const food = /\b(cater(ing|er|ers|ed)?|food for|platters?|trays?|bagels?|pastr(y|ies)|cakes?|sushi|pizza|tacos?|breakfast|lunch|dinner|brunch|dessert|cookies?|boba)\b/.test(t);
   const group = /\b(for (~|about |around |like )?\d{2,4}\b|\d{2,4}\s*(people|ppl|guests|person|pax|kids|employees|attendees)|party|event|office|team|shower|wedding|birthday|meeting|offsite|celebration|shiva|graduation|reception)\b/.test(t);
   const asking = /\?|\b(looking for|need|recommend|recs?|suggestions?|anyone know|who (can|does|caters)|where (can|to))\b/.test(t);
-  return food && group && asking;
+  return food && group && asking && !sellerOrHiring(t) && !wantsSomethingElse(t);
 }
+
+/** Looking for a venue, not food: String's extractor says yes to these even when told not to (2026-12-12). */
+export const wantsSomethingElse = (text: string) =>
+  /\b(looking for|need|searching for|recs? for|recommend)\s+(a |an |the )?([\w-]+\s+){0,3}(venue|space|hall|event space|banquet hall|rooftop|loft)\b|\ballows? (for )?outside (catering|food|caterers?)\b|\bbyo(b|f)? (catering|caterer)\b/i.test(text);
+
+/** Posts by caterers selling, or by anyone hiring staff: String's extractor has let these through (2026-12-12). */
+export const sellerOrHiring = (text: string) =>
+  /\b(now hiring|we('re| are)? hiring|hiring (for|servers|staff)|looking for (servers|bartenders|staff|chefs|cooks|event (staff|captains))|we cater|we offer|our (catering|menu|services)|book (us|now)|dm (me|us) (for|to book)|accepting (catering )?orders|looking for (reoccurring|recurring|new) (catering )?(clients|customers|catering))\b/i.test(text);
 
 /** What String's extractor fills in. Descriptions are its instructions. */
 export const REQUEST_SCHEMA = {
@@ -29,7 +37,7 @@ export const REQUEST_SCHEMA = {
     isCateringRequest: {
       type: "boolean",
       description:
-        "True only if the author is asking someone to cater or supply food for a group or event that hasn't happened yet. False for reviews, jokes, news, a business advertising itself, a past event, or someone who already chose a caterer.",
+        "True only if the author is asking someone to cater or supply food for a group or event that hasn't happened yet. False for reviews, jokes, news, a business advertising itself, a past event, or someone who already chose a caterer. Also false when they are looking for something other than food (a venue, staff, a courier, rentals, a job), even if catering is mentioned, e.g. 'a venue that allows outside catering'.",
     },
     inNewYorkArea: {
       type: "boolean",

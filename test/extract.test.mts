@@ -1,7 +1,7 @@
 // Track A owns this file.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRequest, foodFrom, headcountFrom, looksLikeRequest, requestIdFor, toRequest, type Extracted } from "../netlify/lib/extract.mts";
+import { buildRequest, foodFrom, headcountFrom, looksLikeRequest, sellerOrHiring, wantsSomethingElse, requestIdFor, toRequest, type Extracted } from "../netlify/lib/extract.mts";
 import type { RawPost } from "../netlify/lib/model.mts";
 import { agoToIso, searchSource } from "../netlify/lib/string.mts";
 
@@ -112,4 +112,20 @@ test("headcount and food from the post text", () => {
   assert.equal(headcountFrom("budget of $500"), undefined);
   assert.equal(foodFrom("Who can cater sushi for 20?"), "sushi");
   assert.equal(foodFrom("Need a caterer for our office"), "catering");
+});
+
+test("caterers selling and people hiring are not requests (seen live on Threads)", () => {
+  const hiring = "Any NYC companies/Offices looking for reoccurring catering?\n\nLooking for servers, bartenders, event captains, and kitchen support who are reliable";
+  assert.equal(sellerOrHiring(hiring), true);
+  assert.equal(looksLikeRequest(post(hiring), now), false);
+  assert.equal(sellerOrHiring("We cater office lunches for 20 to 200, DM us to book"), true);
+  assert.equal(sellerOrHiring("Looking for a caterer for our office lunch for 25, any recs?"), false);
+});
+
+test("someone looking for a venue isn't buying food (seen live on r/weddingplanning)", () => {
+  const venue = "NEED HELP YALL! Looking for a an EVENT ONLY venue space that allows for outside catering in NYC or Yonkers thats fits 400-500 people.";
+  assert.equal(wantsSomethingElse(venue), true);
+  assert.equal(looksLikeRequest(post(venue), now), false);
+  assert.equal(wantsSomethingElse("Looking for a caterer for our holiday party for 40 at our office"), false);
+  assert.equal(looksLikeRequest(post("Looking for a caterer for our holiday party for 40 at our office, recs?"), now), true);
 });

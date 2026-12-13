@@ -105,7 +105,7 @@ async function searchWeb(source: "social_post" | "web", searches: object[]): Pro
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length === results.length) throw (failed[0] as PromiseRejectedResult).reason;
   const found = results.flatMap((r) => (r.status === "fulfilled" ? rows<SearchResult>(r.value) : []));
-  return Promise.all(
+  const posts = await Promise.all(
     found
       .filter((res) => res.url)
       .map(async (res) => ({
@@ -116,6 +116,8 @@ async function searchWeb(source: "social_post" | "web", searches: object[]): Pro
         text: [res.title, res.snippet].filter(Boolean).join("\n\n"),
       })),
   );
+  // A link that didn't resolve can't be opened by the owner or matched to the same post next time.
+  return posts.filter((p) => !p.url.startsWith("https://request.usestring.ai/"));
 }
 
 /**
