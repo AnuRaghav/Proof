@@ -9,24 +9,17 @@ import { Earnings } from "@/screens/Earnings";
 import { Menu } from "@/screens/Menu";
 import { OrderPage } from "@/screens/OrderPage";
 import { Orders } from "@/screens/Orders";
-import { Leads } from "@/screens/Leads";
-import { Promote } from "@/screens/Promote";
+import { Inbox, INBOX_TABS } from "@/screens/Inbox";
 import { ShopPage } from "@/screens/ShopPage";
-import { Requests } from "@/screens/Requests";
 import { Setup } from "@/screens/Setup";
-import { Sources } from "@/screens/Sources";
 
 // Hash routes keep /api free of any SPA rewrite.
 const readRoute = () => window.location.hash.replace(/^#/, "") || "/";
 
 // Owner pages, inside the Shell. See design/brief-catering-requests.md.
 const pages: Record<string, ComponentType> = {
-  "/": Requests,
   "/orders": Orders,
   "/menu": Menu,
-  "/promote": Promote,
-  "/leads": Leads,
-  "/sources": Sources,
   "/earnings": Earnings,
   "/setup": Setup,
 };
@@ -64,14 +57,14 @@ export function App() {
       </MotionConfig>
     );
 
-  const Page = pages[route] ?? Requests;
+  const Page = pages[route];
   return (
     <MotionConfig reducedMotion="user" transition={t.enter()}>
       <TooltipProvider>
         <BusinessProvider>
           <Shell route={route}>
-            <motion.div key={route} initial={enter} animate={{ opacity: 1, y: 0 }} transition={t.enter(dur.medium)}>
-              <Page />
+            <motion.div key={Page ? route : "inbox"} initial={enter} animate={{ opacity: 1, y: 0 }} transition={t.enter(dur.medium)}>
+              {Page ? <Page /> : <Inbox route={INBOX_TABS.some((t) => t.route === route) ? route : "/"} />}
             </motion.div>
           </Shell>
         </BusinessProvider>

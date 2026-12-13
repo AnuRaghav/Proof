@@ -1,5 +1,5 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { ChartHistogramIcon, InboxIcon, Megaphone01Icon, Moon02Icon, Notebook01Icon, RadarIcon, ShoppingBag01Icon, Store01Icon, Sun03Icon, Target02Icon } from "@hugeicons/core-free-icons";
+import { ChartHistogramIcon, InboxIcon, Moon02Icon, Notebook01Icon, ShoppingBag01Icon, Store01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
@@ -9,15 +9,12 @@ import { useWaitingCount } from "@/lib/requests";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; short?: string; icon: IconSvgElement; desktopOnly?: boolean };
+type NavItem = { href: string; label: string; short?: string; icon: IconSvgElement; desktopOnly?: boolean; also?: string[] };
 
 const nav: NavItem[] = [
-  { href: "/", label: "Requests", icon: InboxIcon },
+  { href: "/", label: "Inbox", icon: InboxIcon, also: ["/leads", "/promote", "/messages"] },
   { href: "/orders", label: "Orders", icon: ShoppingBag01Icon },
   { href: "/menu", label: "Catering menu", icon: Notebook01Icon, desktopOnly: true },
-  { href: "/promote", label: "Promote", icon: Megaphone01Icon },
-  { href: "/leads", label: "Leads", icon: Target02Icon },
-  { href: "/sources", label: "Sources", icon: RadarIcon },
   { href: "/earnings", label: "Earnings", icon: ChartHistogramIcon, desktopOnly: true },
   { href: "/setup", label: "Setup", icon: Store01Icon },
 ];
@@ -37,7 +34,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   );
 }
 
-const isActive = (route: string, href: string) => (href === "/" ? route === "/" : route.startsWith(href));
+const isActive = (route: string, item: NavItem) => (item.href === "/" ? route === "/" || Boolean(item.also?.includes(route)) : route.startsWith(item.href));
 
 /** Which business the app shows. No sign-in yet, so anyone can switch. */
 export function BusinessSwitcher({ className }: { className?: string }) {
@@ -89,7 +86,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
         </a>
         <nav aria-label="Main" className="flex flex-col gap-0.5">
           {nav.map((item) => {
-            const active = isActive(route, item.href);
+            const active = isActive(route, item);
             return (
               <a
                 key={item.href}
@@ -117,12 +114,12 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
 
       <nav
         aria-label="Main"
-        className="glass no-print fixed inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] z-20 grid h-[58px] grid-cols-6 rounded-[29px] p-1.5 md:hidden"
+        className="glass no-print fixed inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] z-20 grid h-[58px] grid-cols-3 rounded-[29px] p-1.5 md:hidden"
       >
         {nav
           .filter((item) => !item.desktopOnly)
           .map((item) => {
-            const active = isActive(route, item.href);
+            const active = isActive(route, item);
             return (
               <a
                 key={item.href}

@@ -4,12 +4,13 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert02Icon, CheckmarkCircle02Icon, Copy01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Loaded, Page, Panel, Pill, SandboxTag } from "@/components/parts";
+import { Loaded, Panel, Pill, SandboxTag } from "@/components/parts";
 import { Button } from "@/components/ui/button";
 import { api, type Ad, type AdPlatform, type AdsResponse, type Business } from "@/lib/api";
 import { useBusiness, useBusinessData } from "@/lib/business";
 import { ago, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { TabIntro } from "@/components/TabIntro";
 
 const PLATFORM: Record<AdPlatform, string> = { instagram: "Instagram", facebook: "Facebook", x: "X", threads: "Threads" };
 const shownWhy = (ad: Ad) => ad.why.filter((w) => !w.startsWith("theme: "));
@@ -25,7 +26,8 @@ function openUrl(ad: Ad, business: Business): string {
   return profile("https://www.instagram.com/");
 }
 
-export function Promote() {
+/** Posts for the business's own accounts and local groups. A tab of the Inbox. */
+export function PostsTab() {
   const ads = useBusinessData(api.ads);
   const business = useBusinessData(api.business);
   const { businessId } = useBusiness();
@@ -46,15 +48,15 @@ export function Promote() {
   };
 
   return (
-    <Page
-      title="Promote"
-      about="Posts for your own accounts, saying you cater, drafted from what people near you are asking for. Nothing is posted until you approve it and post it yourself."
-      action={
-        <Button size="lg" disabled={planning || !businessId} onClick={plan}>
-          {planning ? "Drafting…" : "Draft this week's posts"}
-        </Button>
-      }
-    >
+    <div className="flex flex-col gap-4">
+      <TabIntro
+        text="Posts saying you cater, for your own accounts and local groups, drafted from what people near you are asking for. Nothing is posted until you approve it and post it yourself."
+        action={
+          <Button size="lg" disabled={planning || !businessId} onClick={plan}>
+            {planning ? "Drafting…" : "Draft this week's posts"}
+          </Button>
+        }
+      />
       <Loaded state={ads}>
         {(loaded) => (
           <Loaded state={business}>
@@ -62,7 +64,7 @@ export function Promote() {
           </Loaded>
         )}
       </Loaded>
-    </Page>
+    </div>
   );
 }
 
@@ -214,7 +216,37 @@ function AdCard({ ad, business, onChange }: { ad: Ad; business: Business; onChan
         </div>
       )}
 
+      {ad.status === "approved" && <ShareInGroups text={ad.text} />}
+
       {ad.status === "posted" && ad.postedAt && <p className="m-0 text-sm text-ink-muted">Posted {ago(ad.postedAt)}.</p>}
     </Panel>
+  );
+}
+
+/** Local groups where neighbours ask for food. The owner posts by hand: groups ban automated posting. */
+const GROUPS = [
+  { label: "Facebook groups", url: () => "https://www.facebook.com/groups/feed/" },
+  { label: "r/Westchester", url: (text: string) => `https://www.reddit.com/r/Westchester/submit?type=TEXT&title=${encodeURIComponent(text.split("\n")[0].slice(0, 280))}&text=${encodeURIComponent(text)}` },
+];
+
+function ShareInGroups({ text }: { text: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-ink-muted">Also share it in a local group:</span>
+      {GROUPS.map((g) => (
+        <Button
+          key={g.label}
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            navigator.clipboard?.writeText(text);
+            toast.success("Post copied. Check the group's rules on business posts before you share it.");
+            window.open(g.url(text), "_blank", "noopener");
+          }}
+        >
+          <HugeiconsIcon icon={Copy01Icon} /> {g.label}
+        </Button>
+      ))}
+    </div>
   );
 }

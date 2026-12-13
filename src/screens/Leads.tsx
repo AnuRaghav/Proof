@@ -4,12 +4,13 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert02Icon, Calendar03Icon, Call02Icon, CheckmarkCircle02Icon, Copy01Icon, Link01Icon, Location01Icon, Mail01Icon, PencilEdit02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Loaded, Page, Panel, Pill, SandboxTag, inputClass } from "@/components/parts";
+import { Loaded, Panel, Pill, SandboxTag, inputClass } from "@/components/parts";
 import { Button } from "@/components/ui/button";
 import { api, type Business, type LeadEmail, type LeadForBusiness, type LeadKind, type LeadsResponse } from "@/lib/api";
 import { useBusiness, useBusinessData } from "@/lib/business";
 import { ago, money, whenNY } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { TabIntro } from "@/components/TabIntro";
 
 const KIND: Record<LeadKind, string> = {
   hackathon: "Hackathon", conference: "Conference", race: "Race", sports: "Tournament", school: "School", office: "Office", community: "Community", other: "Event",
@@ -24,7 +25,8 @@ const mailto = (e: Pick<LeadEmail, "to" | "subject" | "body">) => `mailto:${e.to
 /** A run that started over 20 minutes ago and never finished has died (background functions stop at 15). */
 const isRunning = (run?: { running?: boolean; at: string }) => Boolean(run?.running && Date.now() - Date.parse(run.at) < 20 * 60_000);
 
-export function Leads() {
+/** Upcoming events near the business that will need food. A tab of the Inbox. */
+export function LeadsTab() {
   const leads = useBusinessData(api.leads);
   const business = useBusinessData(api.business);
   const [searching, setSearching] = useState(false);
@@ -43,17 +45,17 @@ export function Leads() {
   };
 
   return (
-    <Page
-      title="Leads"
-      about="Upcoming events near you that will need food: hackathons, races, tournaments, school staff days, office openings. Proof reads each event's page, finds the organiser's public email or phone and checks it, and drafts an offer. Nothing is sent until you approve it and send it from your own email."
-      action={<Button size="lg" disabled={searching} onClick={search}>{searching ? "Starting…" : "Find leads now"}</Button>}
-    >
+    <div className="flex flex-col gap-4">
+      <TabIntro
+        text="Upcoming events near you that will need food: races, tournaments, school staff days, office openings. Proof finds the organiser's public email or phone, checks it, and drafts an offer. Nothing is sent until you approve it and send it from your own email."
+        action={<Button size="lg" disabled={searching} onClick={search}>{searching ? "Starting…" : "Find leads now"}</Button>}
+      />
       <Loaded state={leads}>
         {(data) => (
           <Loaded state={business}>{(b) => <LeadsBody data={data} business={b} onChange={leads.reload} />}</Loaded>
         )}
       </Loaded>
-    </Page>
+    </div>
   );
 }
 
