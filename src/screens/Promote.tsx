@@ -50,7 +50,7 @@ export function PostsTab() {
   return (
     <div className="flex flex-col gap-4">
       <TabIntro
-        text="Posts saying you cater, for your own accounts and local groups, drafted from what people near you are asking for. Nothing is posted until you approve it and post it yourself."
+        text="Posts saying you cater, for your accounts and local groups. You approve and post them."
         action={
           <Button size="lg" disabled={planning || !businessId} onClick={plan}>
             {planning ? "Drafting…" : "Draft this week's posts"}

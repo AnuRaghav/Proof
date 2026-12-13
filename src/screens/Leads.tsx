@@ -53,7 +53,7 @@ export function LeadsTab() {
   return (
     <div className="flex flex-col gap-4">
       <TabIntro
-        text="Upcoming events near you that will need food, from event sites and public social posts. String's agents read each one (watch them live while they search), find the organiser's public email or phone, check it, and Proof drafts an offer. Nothing is sent until you approve it and send it from your own email."
+        text="Events near you that will need food, each with a drafted offer to the organiser. You approve and send it from your email."
         action={<Button size="lg" disabled={searching} onClick={search}>{searching ? "Starting…" : "Find leads now"}</Button>}
       />
       <Loaded state={leads}>
