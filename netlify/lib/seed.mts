@@ -451,7 +451,7 @@ export async function ensureSeed(at = new Date()) {
 
 /** Wipes all four stores and writes fresh sandbox data, so relative times are right again. */
 export async function resetSeed(at = new Date()) {
-  await Promise.all((["businesses", "requests", "orders", "outcomes", "ads", "leads", "messages"] as const).map(clearStore));
+  await Promise.all((["businesses", "requests", "orders", "outcomes", "ads", "leads", "messages", "activity"] as const).map(clearStore));
   await writeSeed(at);
 }
 

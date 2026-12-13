@@ -1,8 +1,9 @@
 // One page for winning catering: people asking (Requests), events that will need food (Leads), posts saying
 // the business caters (Posts), and chats with buyers on Whop (Messages). Each tab has its own address.
 import { motion } from "motion/react";
-import type { ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { AutopilotBar } from "@/components/AutopilotBar";
+import { AutopilotFocus } from "@/components/AutopilotFocus";
 import { Page } from "@/components/parts";
 import { api } from "@/lib/api";
 import { useBusinessData } from "@/lib/business";
@@ -24,9 +25,27 @@ export const INBOX_TABS: { route: string; label: string; Tab: ComponentType }[] 
 export function Inbox({ route }: { route: string }) {
   const current = INBOX_TABS.find((t) => t.route === route) ?? INBOX_TABS[0];
   const counts = useNeedsYou();
+  const autopilot = useBusinessData(api.autopilot);
+  const [showAll, setShowAll] = useState(false);
+  const on = Boolean(autopilot.data?.settings.on);
+  const { reload } = autopilot;
+  useEffect(() => {
+    if (!on) return;
+    const id = setInterval(reload, 15_000);
+    return () => clearInterval(id);
+  }, [on, reload]);
+
+  // While Autopilot runs, the Inbox shows only what needs the owner and the orders it filled.
+  if (on && !showAll)
+    return (
+      <Page title="Inbox">
+        <AutopilotBar view={autopilot.data!} onChange={reload} showingAll={false} onShowAll={setShowAll} />
+        <AutopilotFocus view={autopilot.data!} onChange={reload} />
+      </Page>
+    );
   return (
     <Page title="Inbox">
-      <AutopilotBar />
+      {autopilot.data && <AutopilotBar view={autopilot.data} onChange={reload} showingAll={showAll} onShowAll={setShowAll} />}
       <nav aria-label="Inbox" className="-mt-1 flex w-full gap-1 overflow-x-auto border-b border-line">
         {INBOX_TABS.map((t) => {
           const active = t === current;
