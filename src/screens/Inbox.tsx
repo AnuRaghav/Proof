@@ -2,6 +2,7 @@
 // the business caters (Posts), and chats with buyers on Whop (Messages). Each tab has its own address.
 import { motion } from "motion/react";
 import type { ComponentType } from "react";
+import { AutopilotBar } from "@/components/AutopilotBar";
 import { Page } from "@/components/parts";
 import { api } from "@/lib/api";
 import { useBusinessData } from "@/lib/business";
@@ -25,6 +26,7 @@ export function Inbox({ route }: { route: string }) {
   const counts = useNeedsYou();
   return (
     <Page title="Inbox">
+      <AutopilotBar />
       <nav aria-label="Inbox" className="-mt-1 flex w-full gap-1 overflow-x-auto border-b border-line">
         {INBOX_TABS.map((t) => {
           const active = t === current;

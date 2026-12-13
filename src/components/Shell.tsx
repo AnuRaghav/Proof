@@ -1,5 +1,5 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { ChartHistogramIcon, InboxIcon, Rocket01Icon, Moon02Icon, Notebook01Icon, ShoppingBag01Icon, Store01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { ChartHistogramIcon, InboxIcon, Moon02Icon, Notebook01Icon, ShoppingBag01Icon, Store01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 type NavItem = { href: string; label: string; short?: string; icon: IconSvgElement; desktopOnly?: boolean; also?: string[] };
 
 const nav: NavItem[] = [
-  { href: "/autopilot", label: "Autopilot", icon: Rocket01Icon },
   { href: "/", label: "Inbox", icon: InboxIcon, also: ["/leads", "/promote", "/messages"] },
   { href: "/orders", label: "Orders", icon: ShoppingBag01Icon },
   { href: "/menu", label: "Catering menu", icon: Notebook01Icon, desktopOnly: true },
@@ -89,7 +88,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
 
       <nav
         aria-label="Main"
-        className="glass no-print fixed inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] z-20 grid h-[58px] grid-cols-4 rounded-[29px] p-1.5 md:hidden"
+        className="glass no-print fixed inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] z-20 grid h-[58px] grid-cols-3 rounded-[29px] p-1.5 md:hidden"
       >
         {nav
           .filter((item) => !item.desktopOnly)
