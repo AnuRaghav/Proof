@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { CheckoutRequest, CheckoutStart, CheckoutView } from "../lib/model.mts";
 import { buyerKey } from "../lib/buyer.mts";
 import { normalizePhone } from "../lib/sms.mts";
+import { runAutopilot } from "../lib/autopilot.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { depositFor, findPromo } from "../lib/offers.mts";
 import { findDraft, getItem } from "../lib/store.mts";
@@ -99,6 +100,8 @@ export default async (req: Request) => {
       ...(buyerPhone && { buyerPhone }),
       sandbox: true,
     });
+    // Autopilot confirms the order in the buyer's chat straight away, when it's on.
+    await runAutopilot(business).catch((e) => console.error("autopilot after payment:", e));
     return Response.json({ orderId: order.id, totalCents, sandbox: true, buyerKey: buyerKey(draftId, true), ...(deposit && { dueNowCents: charged }) } satisfies CheckoutStart);
   }
 

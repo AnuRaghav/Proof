@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BusinessProvider } from "@/lib/business";
 import { t, dur } from "@/lib/motion";
+import { Autopilot } from "@/screens/Autopilot";
 import { Earnings } from "@/screens/Earnings";
 import { Menu } from "@/screens/Menu";
 import { OrderDetail } from "@/screens/OrderDetail";
@@ -19,6 +20,7 @@ const readRoute = () => window.location.hash.replace(/^#/, "") || "/";
 
 // Owner pages, inside the Shell. See design/brief-catering-requests.md.
 const pages: Record<string, ComponentType> = {
+  "/autopilot": Autopilot,
   "/orders": Orders,
   "/menu": Menu,
   "/earnings": Earnings,

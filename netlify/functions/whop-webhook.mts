@@ -6,6 +6,7 @@
 //   invoice.paid, invoice.past_due, invoice.voided   the balance invoice of a deposit order
 // and put the ws_… secret Whop returns in WHOP_WEBHOOK_SECRET.
 import type { Config } from "@netlify/functions";
+import { runAll } from "../lib/autopilot.mts";
 import { applyWhopEvent, verifyWebhook } from "../lib/whop.mts";
 
 export default async (req: Request) => {
@@ -16,6 +17,8 @@ export default async (req: Request) => {
   try {
     const did = await applyWhopEvent(event);
     console.log(`whop-webhook: ${event.type}: ${did}`);
+    // A new paid order: Autopilot confirms it in the buyer's chat (a missed run is caught every 10 minutes).
+    if (event.type === "payment.succeeded") await runAll().catch((e) => console.error("autopilot after payment:", e));
     return new Response("ok");
   } catch (e) {
     // 500 so Whop retries (for about 3 days). Every handler is safe to repeat.

@@ -5,6 +5,7 @@ import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import type { BuyerChatView, BuyerReply, OrderThread } from "../lib/model.mts";
 import { isBuyerKey } from "../lib/buyer.mts";
+import { handleBuyerMessage } from "../lib/autopilot.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { findDraft, getItem, putItem } from "../lib/store.mts";
 import { isSandbox, openBuyerChat, paidOrderFor, whopAccount, whopApi } from "../lib/whop.mts";
@@ -62,7 +63,10 @@ export default async (req: Request) => {
   const old = await getItem("messages", order.id);
   const thread: OrderThread = { id: order.id, businessId: order.businessId, messages: [...(old?.messages ?? []), { from: "buyer", text: parsed.data.text, at: new Date().toISOString() }], sandbox: true };
   await putItem("messages", thread);
-  return Response.json({ businessName: found.business.name, sandbox: true, messages: thread.messages } satisfies BuyerChatView);
+  // Autopilot answers routine questions and hands the rest to the owner.
+  await handleBuyerMessage(found.business, order, parsed.data.text);
+  const now = await getItem("messages", order.id);
+  return Response.json({ businessName: found.business.name, sandbox: true, messages: now?.messages ?? thread.messages } satisfies BuyerChatView);
 };
 
 export const config: Config = { path: "/api/buyer-chat", method: ["GET", "POST"] };

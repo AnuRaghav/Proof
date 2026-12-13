@@ -3,7 +3,7 @@
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import { getStore } from "@netlify/blobs";
 import { z } from "zod";
-import type { Ad, Business, CateringRequest, Draft, Lead, Match, MenuItem, Order, OrderThread, Outcome } from "./model.mts";
+import type { Ad, Business, CateringRequest, Draft, Lead, Match, MenuItem, Order, OrderThread, Outcome, Activity } from "./model.mts";
 
 const id = z.string().min(1);
 const when = z.string().refine((s) => !Number.isNaN(Date.parse(s)), "Not a date-time");
@@ -45,6 +45,16 @@ export const BusinessSchema = z.object({
   promoCodes: z.array(PromoCodeSchema).optional(),
   ownerPhone: z.string().optional(),
   socials: z.object({ instagram: z.string(), facebook: z.string(), x: z.string(), threads: z.string() }).partial().optional(),
+  autopilot: z
+    .object({
+      on: z.boolean(),
+      maxOrderCents: z.number().int().min(0).max(10_000_000),
+      approveReplies: z.boolean(),
+      confirmOrders: z.boolean(),
+      answerQuestions: z.boolean(),
+      onSince: when.optional(),
+    })
+    .optional(),
   sandbox: z.boolean(),
 });
 
@@ -57,7 +67,7 @@ export const DraftSchema = z.object({
   totalCents: cents,
   paymentUrl: z.string().optional(),
   status: z.enum(["drafted", "approved", "sent", "declined"]),
-  approvedBy: z.enum(["app", "text"]).optional(),
+  approvedBy: z.enum(["app", "text", "autopilot"]).optional(),
   decidedAt: when.optional(),
 });
 
@@ -161,6 +171,18 @@ export const AdSchema = z.object({
   sandbox: z.boolean().optional(),
 });
 
+export const ActivitySchema = z.object({
+  id,
+  businessId: id,
+  at: when,
+  kind: z.enum(["approved", "held", "confirmed", "answered", "handed_off"]),
+  text: z.string().min(1),
+  href: z.string().optional(),
+  needsYou: z.boolean().optional(),
+  resolved: z.boolean().optional(),
+  sandbox: z.boolean().optional(),
+});
+
 export const LeadSchema = z.object({
   id,
   kind: z.enum(["hackathon", "conference", "race", "sports", "school", "office", "community", "other"]),
@@ -243,10 +265,11 @@ const schemas = {
   ads: AdSchema,
   leads: LeadSchema,
   messages: OrderThreadSchema,
+  activity: ActivitySchema,
 };
 
 export type StoreName = keyof typeof schemas;
-export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome; ads: Ad; leads: Lead; messages: OrderThread };
+export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome; ads: Ad; leads: Lead; messages: OrderThread; activity: Activity };
 
 const blobs = (name: StoreName) => getStore({ name, consistency: "strong" });
 

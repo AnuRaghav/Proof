@@ -16,7 +16,7 @@ export async function decide(
   request: CateringRequest,
   business: Business,
   action: Decision["action"],
-  opts: { message?: string; by?: "app" | "text" } = {},
+  opts: { message?: string; by?: "app" | "text" | "autopilot" } = {},
 ): Promise<Decided> {
   const draft = request.matches.find((m) => m.businessId === business.id)?.draft;
   if (!draft) return { ok: false, status: 404, error: "No draft for that request and business" };

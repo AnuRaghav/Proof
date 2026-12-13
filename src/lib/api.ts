@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   AdDecision,
   AdsResponse,
+  AutopilotDecision,
+  AutopilotView,
   BuyerChats,
   BuyerMessage,
   BuyerChatView,
@@ -83,6 +85,9 @@ export const api = {
   buyerReply: (reply: BuyerReply) => post<BuyerChatView>("/api/buyer-chat", reply),
   /** One order with its request and, for sandbox orders, the owner's messages. */
   orderDetail: (businessId: string, orderId: string) => request<OrderDetail>(`/api/orders?business=${q(businessId)}&order=${q(orderId)}`),
+  /** Autopilot: settings, the lifecycle view, and a run on demand. */
+  autopilot: (businessId: string) => request<AutopilotView>(`/api/autopilot?business=${q(businessId)}`),
+  decideAutopilot: (decision: AutopilotDecision) => post<AutopilotView>("/api/autopilot", decision),
   /** A Whop chat token and the business's buyer chats, for the Messages tab. */
   buyerChats: (businessId: string) => request<BuyerChats>(`/api/whop-chat?business=${q(businessId)}`),
   /** Opens the Whop chat with a paid order's buyer (sends nothing). */

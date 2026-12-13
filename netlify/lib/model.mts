@@ -41,8 +41,59 @@ export type Business = {
   ownerPhone?: string;
   /** The business's own public social accounts (handle or profile URL), where its ads go. */
   socials?: Partial<Record<AdPlatform, string>>;
+  /** Autopilot: the owner's standing approval for the jobs switched on here, within maxOrderCents. Off when missing. */
+  autopilot?: AutopilotSettings;
   sandbox: boolean;
 };
+
+/**
+ * What Autopilot may do by itself. Turning it on is the owner's approval for these jobs, inside these limits;
+ * anything outside them waits for the owner ("Needs you").
+ */
+export type AutopilotSettings = {
+  on: boolean;
+  /** Largest order (whole order value) it approves a reply for. */
+  maxOrderCents: number;
+  /** Approve drafted replies that fit the limits (the owner still pastes them where the person asked). */
+  approveReplies: boolean;
+  /** Send a paying buyer a confirmation in the order chat. */
+  confirmOrders: boolean;
+  /** Answer routine buyer questions from the order and the shop's details; hand anything else to the owner. */
+  answerQuestions: boolean;
+  /** When it was last turned on: it only confirms orders paid after this. */
+  onSince?: When;
+};
+
+/** One thing Autopilot did or handed to the owner. Stored under activity/{id}. */
+export type Activity = {
+  id: Id;
+  businessId: Id;
+  at: When;
+  kind: "approved" | "held" | "confirmed" | "answered" | "handed_off";
+  /** What happened, for the owner: "Approved a $291 reply to an Elmsford office breakfast". */
+  text: string;
+  /** Where in the app to see it or act on it. */
+  href?: string;
+  /** Waits on the owner until resolved. */
+  needsYou?: boolean;
+  resolved?: boolean;
+  sandbox?: boolean;
+};
+
+/** GET /api/autopilot?business= */
+export type AutopilotView = {
+  settings: AutopilotSettings;
+  /** Where every catering job is right now (last 30 days for found and done). */
+  lifecycle: { found: number; waiting: number; readyToPost: number; replied: number; paid: number; confirmed: number; done: number };
+  needsYou: Activity[];
+  activity: Activity[];
+  lastRun?: When;
+};
+
+export type AutopilotDecision =
+  | { businessId: Id; action: "settings"; settings: Omit<AutopilotSettings, "onSince"> }
+  | { businessId: Id; action: "run" }
+  | { businessId: Id; action: "resolve"; activityId: Id };
 
 export type MenuItem = {
   id: Id;
@@ -103,7 +154,7 @@ export type Draft = {
   /** Whop checkout link, created when the owner approves. */
   paymentUrl?: string;
   status: "drafted" | "approved" | "sent" | "declined";
-  approvedBy?: "app" | "text";
+  approvedBy?: "app" | "text" | "autopilot";
   decidedAt?: When;
 };
 
