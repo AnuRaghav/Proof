@@ -27,8 +27,9 @@ export function planMatching(requests: CateringRequest[], businesses: Business[]
       continue;
     }
     if (req.status !== "found" || SEEDED.has(req.id)) continue;
-    // Real posts go to real businesses, demo posts to demo businesses: never mix them.
-    const pool = businesses.filter((b) => Boolean(b.sandbox) === Boolean(req.sandbox));
+    // Demo posts only go to demo businesses. Real posts go to every business, demo ones included, so the
+    // launch shop (sandbox while its menu is a placeholder) sees real requests; its card says so.
+    const pool = req.sandbox ? businesses.filter((b) => b.sandbox) : businesses;
     const matches = matchRequest(req, pool, now).map((m) => ({ ...m, draft: draftReply(req, pool.find((b) => b.id === m.businessId)!, now) }));
     if (!matches.length) continue;
     const matched: CateringRequest = { ...req, status: "matched", matches };

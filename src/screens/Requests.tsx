@@ -160,6 +160,16 @@ function RequestCard({ item: { request, match }, business, onChange }: { item: R
           ))}
         </div>
 
+        {draft && business.sandbox && !request.sandbox && (
+          <p className="m-0 flex items-start gap-1.5 rounded-[12px] border border-line bg-surface-1 p-3 text-sm">
+            <HugeiconsIcon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0 text-up" />
+            <span>
+              <strong className="font-semibold">A real post, and a real person.</strong> {business.name}'s catering menu and prices are sandbox placeholders, so
+              check the order and price before you post this reply.
+            </span>
+          </p>
+        )}
+
         {draft && (
           <section aria-label="Your reply" className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface-1 p-4">
             <div className="flex items-center justify-between gap-2">

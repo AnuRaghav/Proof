@@ -13,7 +13,7 @@ Built 2026-12-12 by Zach (Evan's track, taken over), straight on `main`. Team ch
 - **`netlify/lib/places.mts`:** requests carry a place name, not coordinates, and there's no geocoding API, so this is a table of about 100 Westchester towns and NYC neighbourhoods. The place comes from `wants.place`, else from the post's words. A post with no known place isn't checked for distance; it gets the warning instead.
 - **`netlify/lib/draft.mts`: the reply.** The order is the cheapest menu item that feeds the headcount (12 if the post doesn't say), with the diet if the menu has one; coffee is added for breakfasts; quantities go up to reach the minimum order. The message is a template: "Hi! Sunshine Bagels in Ardsley here, close to Elmsford. We can do breakfast for 30 on Fri, Dec 18: 3 × …, $291. You can order and pay here:". Condolences open the message for a shiva or funeral; missing diets, headcount or date are said plainly. Draft ids are short hashes (`d-` + 16 hex).
 - **`netlify/lib/match-run.mts` and `match-background.mts`:** each pass matches every "found" request, drafts a reply per match, saves it as "matched", and marks old requests "expired". It runs after every search (now every run, not only when something was saved). A request nothing fits stays "found" and is tried again next pass.
-  - **Real posts only go to real businesses, and demo posts to demo businesses.** Sunshine Bagels and the sushi shop are sandbox, so real String finds won't match them.
+  - **Demo posts only go to demo businesses; real posts go to every business**, demo ones included, so Sunshine Bagels (sandbox while its menu is a placeholder) sees real Westchester requests. Its card then says the post and person are real and the menu and prices are placeholders, to check before replying.
   - The seed's requests are never re-matched: they're hand-built so the demo's numbers add up.
 - **`notify.mts`:** logs the alert. The alert owners see is the count on the Requests tab.
 - **`decide.mts`:** refuses to approve an expired request.
@@ -26,7 +26,7 @@ A test business (a Caribbean kitchen in Midtown) matched the real r/AskNYC post 
 
 ## Still to do
 
-- **Our shops are in Westchester, String searches NYC.** Real NYC finds are 15+ miles from Ardsley, so they'll never match the demo shops even if real and demo were allowed to mix. Searching Westchester (r/Westchester, Google for Westchester towns) would fix that.
+- **Few real Westchester requests.** String now searches Westchester too (see `track-a.md`), but the first run found none this week. NYC finds are 15+ miles from Ardsley, so they don't match.
 - **Edit only changes the words.** Owners can't change the suggested items before approving; the buyer can on the order page.
 - **Twilio texts and web push:** not built.
 - **A business changing its menu doesn't re-match** requests it already got; new requests use the new menu.

@@ -45,6 +45,10 @@ Built 2026-12-12 by Zach (Anu's track, taken over), straight on `main`. **Run ag
 - Code also drops, before paying String: caterers advertising or people hiring staff (`sellerOrHiring`), and people looking for a venue that allows outside catering (`wantsSomethingElse`). String's extractor said yes to both even when told not to.
 - Links that stay String redirect links are dropped: the owner can't open them and they'd look new every run.
 
+## Westchester (2026-12-12, late)
+
+Our launch shop is in Ardsley, so searches now cover Westchester too: r/Westchester and r/HudsonValley (21 and 13 catering posts in the past year; r/yonkers, r/WhitePlains, r/NewRochelle, r/Scarsdale and r/Tarrytown had none), and Westchester Google searches for social posts and forums. The first run found no Westchester requests this week.
+
 ## Still to do
 
 - Few real requests per run so far (2 of 48 posts). Worth widening the subreddits and Google queries, and running the extractor on comments.

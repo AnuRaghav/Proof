@@ -34,21 +34,25 @@ export async function stringCall<T = unknown>(path: string, body: unknown, timeo
 
 // ---- Where to look (tune here) ----
 
-/** NYC subreddits where people ask for food recommendations. */
-const SUBREDDITS = ["AskNYC", "nyc", "newyorkcity", "Brooklyn", "Queens", "Manhattan", "bronx", "statenisland", "astoria", "williamsburg"];
+/**
+ * NYC and Westchester subreddits where people ask for food recommendations. Westchester is where our
+ * launch shop is (Ardsley). Town subreddits (r/yonkers, r/WhitePlains, r/Scarsdale, ...) had no catering
+ * posts in a year when checked on 2026-12-12, so only these two cover it.
+ */
+const SUBREDDITS = ["AskNYC", "nyc", "newyorkcity", "Brooklyn", "Queens", "Manhattan", "bronx", "statenisland", "astoria", "williamsburg", "Westchester", "HudsonValley"];
 // One query per subreddit: String bills Reddit per row returned ($1 per 1,000 rows).
 const REDDIT_QUERY = "catering OR cater OR caterer";
 const SOCIAL_SITES = "(site:x.com OR site:threads.net OR site:instagram.com OR site:facebook.com)";
-const SOCIAL_QUERIES = ["catering NYC", '"need catering" NYC', '"looking for" caterer NYC'];
+const SOCIAL_QUERIES = ["catering NYC", '"need catering" NYC', '"looking for" caterer NYC', "catering Westchester", '"looking for" caterer Westchester'];
 /** Google's "forums" results include Facebook groups and Reddit threads outside the subreddits above. */
-const FORUM_QUERIES = ["need a caterer NYC", "catering recommendations NYC event", "looking for catering NYC office", "who caters NYC party"];
+const FORUM_QUERIES = ["need a caterer NYC", "catering recommendations NYC event", "looking for catering NYC office", "who caters NYC party", "need a caterer Westchester", "catering recommendations Westchester County"];
 
 export type SourceConfig = { on: boolean; note: string };
 
 export const SOURCES: Record<SourceKind, SourceConfig> = {
-  forum: { on: true, note: `Reddit: r/${SUBREDDITS.slice(0, 4).join(", r/")} and ${SUBREDDITS.length - 4} more NYC subreddits, newest posts this week` },
-  social_post: { on: true, note: "Public posts on X, Threads, Instagram and Facebook that Google has indexed this week" },
-  web: { on: true, note: "Google's forum results this week: Facebook groups, Reddit and other forums" },
+  forum: { on: true, note: `Reddit: r/AskNYC, r/nyc, r/Westchester and ${SUBREDDITS.length - 3} more NYC and Hudson Valley subreddits, newest posts this week` },
+  social_post: { on: true, note: "Public posts on X, Threads, Instagram and Facebook about NYC and Westchester that Google has indexed this week" },
+  web: { on: true, note: "Google's forum results this week for NYC and Westchester: Facebook groups, Reddit and other forums" },
   social_story: { on: false, note: "String can't reach stories yet" },
   yelp: { on: false, note: "Comes from Yelp Request a Quote, not a String search (not connected)" },
   direct: { on: false, note: "Comes from your own order page and messages, not a String search" },

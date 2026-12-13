@@ -130,9 +130,12 @@ test("a pass matches found requests, alerts their owners, and never re-matches t
   assert.deepEqual(plan.alerts.map((a) => a.business.id), [BAKERY_ID]);
 });
 
-test("a request no business fits stays found; real posts never go to demo businesses", () => {
+test("a request no business fits stays found; demo posts never go to real businesses", () => {
   assert.deepEqual(planMatching([request({ wants: { food: "tacos" }, text: "tacos for 25" })], seed.businesses, now).updates, []);
-  assert.deepEqual(planMatching([request({ sandbox: false })], seed.businesses, now).updates, []);
+  const real = { ...bakery, id: "biz-real", sandbox: false };
+  assert.deepEqual(planMatching([request()], [real], now).updates, [], "a demo post doesn't reach a real shop");
+  const [matched] = planMatching([request({ sandbox: false })], seed.businesses, now).updates;
+  assert.deepEqual(matched.matches.map((m) => m.businessId), [BAKERY_ID], "a real post reaches the demo bagel shop");
 });
 
 test("past events and day-old stories expire, unless the owner already replied", () => {
