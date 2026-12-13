@@ -210,13 +210,25 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 
 ## Open questions
 
-- **Volume:** how many real catering requests turn up in public posts in NYC in a week, and how many become orders.
-- **Reaching stories:** String's API has no route to Instagram, TikTok or Facebook stories, or keyword search of X/Instagram posts (docs checked 2026-12-12). Ask String whether stories are planned.
-- **Replying:** how replies reach the poster on each platform: a public reply, a direct message, or the owner sending it themselves.
-- **Pricing for businesses:** a fee per order won, a subscription, or both.
-- **Whop:** whether it allows food sales and pickup. Its prohibited list doesn't mention food and it supports physical goods, but nothing says catering is allowed (checked 2026-12-12): ask Whop support. Also unconfirmed: the exact checkout-price fields (see `docs/handoff/track-c.md`).
-- **Fees:** CaterCow's and Sharebite's fees.
-- **Sponsor:** who the hackathon sponsor "Peri" is.
+Answers from web research on 2026-12-12 (Zach, with Claude). Nobody was contacted and nothing was signed up for. "Still open" means it needs a person to ask.
+
+- **Whop:** food isn't on Whop's prohibited list or its restricted (prior-approval) list; alcohol is prohibited outright, so no drinks with alcohol on a catering menu ([docs](https://docs.whop.com/trust-and-safety/trust-safety-overview/what-is-not-allowed-on-whop), [policy](https://whop.com/prohibited-products-and-services/)). Whop supports physical products and direct-to-consumer sales with a checkout link and your own fulfilment ([DTC guide](https://docs.whop.com/supported-business-models/dtc-ecommerce)), so pickup and delivery are the business's job. Payouts go to the business's own Whop account after KYC; a business that fails KYC can't be paid ([terms](https://whop.com/terms/)). Whop's payment partners can still refuse any category. **Still open:** ask Whop support to confirm prepared food is fine; it's the cheapest way to rule out the Square fallback.
+- **Reaching stories:** String's API has no route to Instagram, TikTok or Facebook stories, or keyword search of X/Instagram posts (docs checked 2026-12-12). **Still open:** ask String whether stories are planned, and its rate limits (we hit none in about 10 live runs).
+- **Replying:** the owner posts the reply from the business's own account; Proof only copies it and opens the post. Subreddits restrict self-promotion: r/NYC bans it outright, and r/AskNYC's sidebar bans solicitations. So on Reddit, a reply that answers the person's question (a menu and a price) is the safest kind, and a direct message may be better than a public comment. Facebook groups set their own rules. **Still open:** check each target subreddit's sidebar, or ask its moderators, before replying as a business.
+- **Volume:** from our own live runs (2026-12-12): one week of NYC posts had 2 real catering requests out of 48 posts String found. That's a floor, not a rate: only 10 subreddits and a few Google searches, no comments, no stories. **Still open:** ask real shops how they get catering orders today.
+- **Pricing for businesses:** a fee per order won, a subscription, or both. Competitors for comparison: ezCater 15% plus 2.99% card fee per Marketplace order.
+- **Fees:** CaterCow doesn't publish its rate (no sign-up fee or contract; it earns per order; the caterer delivers). Sharebite doesn't either, and its own pages conflict (a commission per order vs "waiving all commission fees").
+- **Sponsor:** no hackathon sponsor called "Peri" turned up. The only company found is Peri, a New York workflow-automation startup with a seed round in June 2026 ([PitchBook](https://pitchbook.com/profiles/company/1421577-10)); it may not be the same one. **Still open:** check the event page or ask the organisers.
+
+## Other channels (research, 2026-12-12)
+
+Nothing signed up or accepted; the team agrees first.
+
+- **Yelp Request a Quote:** needs a claimed Yelp business page with Yelp Messages turned on; the Request a Quote button appears after that (partners report 24–48 hours). Catering is one of the categories it launched with. Sunshine Bagels would need to claim its page. ([Thryv guide](https://learn.thryv.com/hc/en-us/articles/38448513268621-Enable-Yelp-Request-a-Quote-in-Thryv-to-Capture-More-Leads-From-Customers-Who-Are-Ready-to-Hire), [BuzzFeed News](https://www.buzzfeednews.com/article/carolineodonovan/now-you-can-get-price-quotes-for-home-services-inside-yelp))
+- **Google Business Profile API:** one Basic Access form per company, for a Google Cloud project; Google says up to 2 weeks, developers report longer, and some are refused. Approval covers all eight Business Profile APIs. Not submitted. ([form](https://docs.google.com/forms/d/1XTQc-QEjsE7YrgstyJxbFDnwmhUhBFFvpNJBw3VzuuE/viewform), [FAQ](https://developers.google.com/my-business/content/faq))
+- **ezCater:** free to list, no contract; 15% commission on Marketplace orders plus a 2.99% card fee, less for orders through ezOrdering on your own site. Needs a brick-and-mortar shop (no ghost kitchens), food made at that address, and 6+ months of online reviews. Sunshine Bagels qualifies on paper. ([requirements](https://catering.ezcater.com/help/whats-required-to-join-the-ezcater-marketplace), [fees](https://catering.ezcater.com/en/help/selling-fees))
+- **CaterCow:** no sign-up fee or contract, paid per order (rate not published); caterers must deliver themselves, and keep the delivery fee. Sunshine Bagels is pickup-only today. ([caterers](https://catercow.com/get-more-catering-business))
+- **Sharebite:** corporate meal-allowance orders from NYC companies; rate not published and its own pages disagree. ([restaurants](https://sharebite.com/how-it-works/restaurants))
 
 ## Sources
 

@@ -75,18 +75,18 @@ Prompt "Track C" in `BUILD_PLAN.md`. Done on `main` directly; see `docs/handoff/
 
 ## 4. Open questions — Evan
 
-- [ ] **Whop:** does it allow food sales and pickup, and how do payouts reach a business? If not, the fallback is Square.
-- [ ] **String:** what it can reach for stories and other short-lived posts, and its rate limits. Tell Anu.
-- [ ] **Replying:** how a reply reaches the poster on each platform (public reply, DM, or the owner sends it).
+- [x] **Whop:** does it allow food sales and pickup, and how do payouts reach a business? If not, the fallback is Square.
+- [x] **String:** what it can reach for stories and other short-lived posts, and its rate limits. Tell Anu.
+- [x] **Replying:** how a reply reaches the poster on each platform (public reply, DM, or the owner sends it).
 - [ ] **Volume:** how many real catering requests turn up in public NYC posts in a week. Ask real shops how they find catering orders.
-- [ ] **Sponsor:** who "Peri" is and whether the demo should use it.
-- [ ] Write answers back into `PROJECT.md` → "Open questions".
+- [x] **Sponsor:** who "Peri" is and whether the demo should use it.
+- [x] Write answers back into `PROJECT.md` → "Open questions". (Researched 2026-12-12; each answer says what still needs a person to ask: Whop support, String, subreddit mods, the organisers.)
 
 ## 5. Other channels — Evan (after the demo)
 
-- [ ] **Yelp Request a Quote:** what a catering business needs to sign up.
-- [ ] **Google Business Profile:** submit the API access request (about 14 days).
-- [ ] **ezCater, CaterCow, Sharebite:** requirements, fees, minimums and notice.
+- [x] **Yelp Request a Quote:** what a catering business needs to sign up.
+- [ ] **Google Business Profile:** submit the API access request (about 14 days). Researched (see `PROJECT.md` → "Other channels"); not submitted: it needs a person and a Google Cloud project.
+- [x] **ezCater, CaterCow, Sharebite:** requirements, fees, minimums and notice.
 - [ ] Do not sign up a real shop or accept any terms without the team agreeing first.
 
 ## 6. Integration and demo prep — Evan (with everyone)
@@ -100,8 +100,8 @@ Prompt "Phase 2" in `BUILD_PLAN.md`, once all three tracks are merged.
   4. The checkout link opens the order page.
   5. Payment (sandbox) goes through.
   6. The order shows on Orders, Sources and Earnings.
-- [ ] Demo script in `docs/demo.md`, with a re-seed step between runs.
-- [ ] Short pitch: people ask for catering everywhere, and nobody collects those requests. Proof finds them, including stories, and brings them to the right business. No "first marketplace" claims.
+- [x] Demo script in `docs/demo.md`, with a re-seed step between runs.
+- [x] Short pitch (in `docs/demo.md`): people ask for catering everywhere, and nobody collects those requests. Proof finds them, including stories, and brings them to the right business. No "first marketplace" claims.
 - [ ] **Anu:** run a search on the published deploy before 8am so real finds are on screen; check `STRING_API_KEY` is set in Netlify.
 - [ ] **Zach:** check the app on a phone in light and dark mode.
 - [ ] **Everyone:** full run-through on https://proof-forcaster.netlify.app before the demo.
