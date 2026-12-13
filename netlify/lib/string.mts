@@ -94,7 +94,7 @@ export function agoToIso(text = "", now = Date.now()): string | undefined {
 }
 
 /** String's search returns its own redirect links when a date range is set; follow one hop to the real URL. */
-async function resolveLink(url: string): Promise<string> {
+export async function resolveLink(url: string): Promise<string> {
   if (!url.startsWith("https://request.usestring.ai/")) return url;
   try {
     const res = await fetch(url, { redirect: "manual", headers: { Authorization: `Bearer ${process.env.STRING_API_KEY}` }, signal: AbortSignal.timeout(10_000) });

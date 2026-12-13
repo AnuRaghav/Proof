@@ -9,6 +9,7 @@ import { Earnings } from "@/screens/Earnings";
 import { Menu } from "@/screens/Menu";
 import { OrderPage } from "@/screens/OrderPage";
 import { Orders } from "@/screens/Orders";
+import { Leads } from "@/screens/Leads";
 import { Promote } from "@/screens/Promote";
 import { ShopPage } from "@/screens/ShopPage";
 import { Requests } from "@/screens/Requests";
@@ -24,6 +25,7 @@ const pages: Record<string, ComponentType> = {
   "/orders": Orders,
   "/menu": Menu,
   "/promote": Promote,
+  "/leads": Leads,
   "/sources": Sources,
   "/earnings": Earnings,
   "/setup": Setup,

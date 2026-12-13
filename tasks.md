@@ -120,3 +120,16 @@ Plan and prompt in `docs/feature-advertising.md`; first version built on `main`,
 - [x] Earnings: an "Ads" line with posts, orders and revenue.
 - [x] Tests in `test/promote.test.mts`.
 - [ ] Later: posting through Meta's Graph and Threads APIs and the X API, after the owner connects the account. Check app review and X's prices first.
+
+## 8. Leads: events that will need food — Evan (new step)
+
+See `docs/feature-leads.md` and `docs/handoff/leads.md`. String finds event pages, or the owner pastes a link. Proof reads the public contact email and drafts an offer; the owner sends it from their own email.
+
+- [x] Model, storage and the `leads` store (cleared on re-seed).
+- [x] `leads.mts`: read a page (String's extractor, or patterns without a key), check a lead against a business, draft the email.
+- [x] `lead-run.mts`, `leads.mts` API, `leads-background.mts`, daily `find-leads.mts`.
+- [x] **Leads** screen: paste a link, Find leads now, Approve / Edit / Decline, Open in email, I sent it.
+- [x] Demo leads, including the real eeg/hack lead while it runs.
+- [x] Tests in `test/leads.test.mts`.
+- [ ] Run a real lead search with `STRING_API_KEY` and tune `LEAD_QUERIES`.
+- [ ] Later: send through an email provider after approval; count leads on Sources and Earnings.

@@ -36,6 +36,8 @@ const PLACES: [string, number, number][] = [
   ["Bronx", 40.8448, -73.8648], ["Staten Island", 40.5795, -74.1502],
   ["Jersey City", 40.7178, -74.0431], ["Hoboken", 40.744, -74.0324],
   ["New York City", 40.7549, -73.984], ["NYC", 40.7549, -73.984],
+  // Event pages give street addresses ("837 Washington St, New York, NY"): the city suffix and a few more areas.
+  ["New York, NY", 40.7549, -73.984], ["Meatpacking District", 40.7406, -74.008], ["Meatpacking", 40.7406, -74.008],
 ];
 
 // Names that are also everyday words match only when capitalised ("rye bread" isn't Rye, NY).

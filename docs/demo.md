@@ -45,6 +45,10 @@ Don't say "first" or "only" marketplace, and don't quote match rates or revenue 
 - No requests on Requests: the seed didn't run. Re-seed (step 1 above) and reload.
 - The order page says the shop can't take payment: you're on a non-sandbox business. Switch back to Sunshine Bagels.
 
+## Leads (optional, 30 seconds)
+
+Open **Leads**. The top card is real: **eeg/hack**, this hackathon. Proof read its page, found breakfast for 150 on Sunday at 9am and the public email eeg@stern.nyu.edu, and drafted an offer from Sunshine Bagels. Point at the warnings (short notice, 19 mi away) and the line offering their next event. Tap **Approve email**, then **Open in email**: it opens your mail app with the email filled in. Don't send it. To show reading live, paste another event's link into "Know an event? Paste its link".
+
 ## Questions to expect
 
 - **Is it spam?** No reply goes out without the owner, from the owner's own account. We only read public posts and keep the post's text and link, nothing about the person.

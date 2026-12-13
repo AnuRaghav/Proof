@@ -3,7 +3,7 @@
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import { getStore } from "@netlify/blobs";
 import { z } from "zod";
-import type { Ad, Business, CateringRequest, Draft, Match, MenuItem, Order, Outcome } from "./model.mts";
+import type { Ad, Business, CateringRequest, Draft, Lead, Match, MenuItem, Order, Outcome } from "./model.mts";
 
 const id = z.string().min(1);
 const when = z.string().refine((s) => !Number.isNaN(Date.parse(s)), "Not a date-time");
@@ -126,6 +126,46 @@ export const AdSchema = z.object({
   sandbox: z.boolean().optional(),
 });
 
+export const LeadSchema = z.object({
+  id,
+  kind: z.enum(["hackathon", "conference", "race", "sports", "school", "office", "community", "other"]),
+  name: z.string().min(1),
+  url: z.string(),
+  foundAt: when,
+  foundBy: z.enum(["search", "link"]),
+  startsAt: when.optional(),
+  endsAt: when.optional(),
+  place: z.string().optional(),
+  headcount: z.number().int().positive().optional(),
+  meals: z.array(z.object({ label: z.string().min(1), at: when.optional() })),
+  organizer: z.string().optional(),
+  contactEmail: z.string().email().optional(),
+  summary: z.string(),
+  score: z.number().min(0).max(1),
+  status: z.enum(["found", "matched", "skipped", "expired"]),
+  matches: z.array(
+    z.object({
+      businessId: id,
+      score: z.number().min(0).max(1),
+      reasons: z.array(z.string()),
+      warnings: z.array(z.string()).optional(),
+      email: z
+        .object({
+          to: z.string().email().optional(),
+          subject: z.string(),
+          body: z.string(),
+          items: lineItems,
+          totalCents: cents,
+          status: z.enum(["drafted", "approved", "sent", "declined"]),
+          decidedAt: when.optional(),
+          sentAt: when.optional(),
+        })
+        .optional(),
+    }),
+  ),
+  sandbox: z.boolean().optional(),
+});
+
 /** Setup edits: any Business field except id and sandbox. */
 export const BusinessUpdateSchema = BusinessSchema.omit({ id: true, sandbox: true }).partial().strict();
 
@@ -140,7 +180,8 @@ const sameTypes: [
   Same<z.infer<typeof OrderSchema>, Order>,
   Same<z.infer<typeof OutcomeSchema>, Outcome>,
   Same<z.infer<typeof AdSchema>, Ad>,
-] = [true, true, true, true, true, true, true, true];
+  Same<z.infer<typeof LeadSchema>, Lead>,
+] = [true, true, true, true, true, true, true, true, true];
 void sameTypes;
 
 const schemas = {
@@ -149,10 +190,11 @@ const schemas = {
   orders: OrderSchema,
   outcomes: OutcomeSchema,
   ads: AdSchema,
+  leads: LeadSchema,
 };
 
 export type StoreName = keyof typeof schemas;
-export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome; ads: Ad };
+export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome; ads: Ad; leads: Lead };
 
 const blobs = (name: StoreName) => getStore({ name, consistency: "strong" });
 

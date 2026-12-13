@@ -11,6 +11,8 @@ import type {
   CheckoutStart,
   CheckoutView,
   Decision,
+  LeadDecision,
+  LeadsResponse,
   OrdersResponse,
   RequestForBusiness,
   RequestsResponse,
@@ -65,6 +67,11 @@ export const api = {
   decideAd: (decision: AdDecision) => post<AdsResponse>("/api/promote", decision),
   shop: (businessId: string, adId?: string) => request<ShopView>(`/api/shop?business=${q(businessId)}${adId ? `&ad=${q(adId)}` : ""}`),
   startShopOrder: (order: ShopOrder) => post<{ draftId: string }>("/api/shop", order),
+  // Leads (docs/feature-leads.md)
+  leads: (businessId: string) => request<LeadsResponse>(`/api/leads?business=${q(businessId)}`),
+  /** Approve, edit, decline or mark sent an offer email; add a lead from a link; or start a search. */
+  decideLead: (decision: LeadDecision) => post<LeadsResponse>("/api/leads", decision),
+  searchLeads: () => post<{ started: true }>("/api/leads", { action: "search" }),
 };
 
 /** Loads on mount and whenever `load` changes; wrap `load` in useCallback. */

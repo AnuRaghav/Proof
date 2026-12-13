@@ -306,3 +306,96 @@ export type ShopOrder = {
   headcount?: number;
   items: { menuItemId: Id; quantity: number }[];
 };
+
+// ---- Leads (docs/feature-leads.md) ----
+// A lead is an upcoming event or place that will need food for a group (a hackathon, a race, a tournament,
+// a school staff day, a new office), found on its public page. Nobody asked yet: Proof finds the organiser's
+// public email and drafts an offer. Nothing is sent until the owner approves it and sends it from their own email.
+
+export type LeadKind = "hackathon" | "conference" | "race" | "sports" | "school" | "office" | "community" | "other";
+
+/** Stored in Blobs under leads/{id}. */
+export type Lead = {
+  id: Id;
+  kind: LeadKind;
+  name: string;
+  /** The event's public page. */
+  url: string;
+  foundAt: When;
+  /** "search": String found it; "link": the owner pasted the link. */
+  foundBy: "search" | "link";
+  startsAt?: When;
+  endsAt?: When;
+  /** Venue address or town, as the page says it. */
+  place?: string;
+  /** Expected attendees, as the page says it. */
+  headcount?: number;
+  /** Times the group eats, from the page's schedule: "Breakfast" on Sun Dec 13 at 9:00. */
+  meals: { label: string; at?: When }[];
+  organizer?: string;
+  /** A public contact email shown on the page. Never guessed. */
+  contactEmail?: string;
+  /** One or two sentences about the event, from the page. */
+  summary: string;
+  /** 0 to 1: how likely this event is to buy food from a local business. */
+  score: number;
+  status: "found" | "matched" | "skipped" | "expired";
+  matches: LeadMatch[];
+  /** Made-up demo data; the app labels it "Sandbox". */
+  sandbox?: boolean;
+};
+
+/** One business that could feed a lead, with the reasons, and the email Proof drafted for it. */
+export type LeadMatch = {
+  businessId: Id;
+  score: number;
+  reasons: string[];
+  warnings?: string[];
+  email?: LeadEmail;
+};
+
+/** The offer email. The owner approves it, then sends it from their own email ("Open in email"). */
+export type LeadEmail = {
+  to?: string;
+  subject: string;
+  body: string;
+  /** The suggested order the email quotes, from the menu. */
+  items: { menuItemId: Id; quantity: number }[];
+  totalCents: number;
+  status: "drafted" | "approved" | "sent" | "declined";
+  decidedAt?: When;
+  sentAt?: When;
+};
+
+/** One lead as one business sees it. */
+export type LeadForBusiness = { lead: Omit<Lead, "matches">; match: LeadMatch };
+
+/** GET /api/leads?business= */
+export type LeadsResponse = {
+  leads: LeadForBusiness[];
+  /** The last lead search, for "Last searched …". */
+  lastRun?: LeadRun;
+  sandbox: boolean;
+};
+
+/** One lead search (Blobs store "runs", key "leads"). */
+export type LeadRun = {
+  at: When;
+  /** Pages String returned. */
+  candidates: number;
+  /** Already saved or turned down before. */
+  skipped: number;
+  /** Pages that aren't an upcoming event that will need food. */
+  rejected: number;
+  saved: number;
+  sandbox: boolean;
+  error?: string;
+  running?: boolean;
+};
+
+/** POST /api/leads body. */
+export type LeadDecision =
+  | { action: "search" }
+  | { action: "add"; businessId: Id; url: string }
+  | { action: "approve" | "decline" | "sent"; businessId: Id; leadId: Id }
+  | { action: "edit"; businessId: Id; leadId: Id; subject: string; body: string; to?: string };

@@ -69,6 +69,7 @@ This is the core of Proof and the hard part. The value comes from reaching reque
 - **Social media:** posts and stories asking for catering or recommendations. Stories are the hardest to reach because they disappear after 24 hours and platforms don't open them to search; getting to them is the main problem String has to solve.
 - **Forums and communities:** Reddit, neighbourhood groups and local forums where people ask "who can cater…".
 - **The open web:** event listings, public requests for quotes, new offices and venues that will need food.
+- **Leads:** event pages for hackathons, races, tournaments, school staff days and office openings. Nobody has asked yet, but the page says when, where, how many and who to email. See `docs/feature-leads.md`.
 
 **How the agents work:**
 
@@ -198,6 +199,7 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 - **Requests shows the real post.** Each card links to the original post. Two sandbox requests are real public r/Westchester posts (word for word, real links), so matched is now 11. String can screenshot public posts (`captureShot` in `string.mts`, served at `/api/shot`); it drops captcha and login-wall pages. Reddit and Facebook groups block it, Threads works.
 - **Track B, matching and approval** (see `docs/handoff/track-b.md`): matching rules in code (food, distance from a table of NYC and Westchester places, notice, blocked dates, budget against the minimum, diets as warnings), template replies with the order worked out from the menu, matching after every search, expiry of past events and day-old stories, and a waiting count on the Requests tab. Real finds only match real businesses.
 - **Advertising, first version** (see `docs/handoff/advertising.md`): a Promote screen with weekly post drafts for the business's own accounts, chosen from the requests Proof found nearby, the season and what the shop already posted (read through String). The owner approves each post and posts it (Copy and open). Each business has its own order page (`#/b/<id>`), and orders from posts are counted on Promote and Earnings. Nothing posts automatically.
+- **Leads** (see `docs/feature-leads.md`): events that will need food, such as hackathons, races, tournaments, school staff days and office openings. String finds their public pages daily, or the owner pastes a link. Proof reads the date, place, headcount, meals and the public contact email (never guessed), checks the business can feed it, and drafts an offer email with a quote from the menu. The owner approves it and sends it from their own email ("Open in email"). Example: eeg/hack, the hackathon we built this at.
 - Installable on a phone.
 - Live at https://proof-forcaster.netlify.app.
 

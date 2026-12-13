@@ -1,0 +1,104 @@
+// Leads (docs/feature-leads.md). The owner's leads and their decisions on the offer emails.
+// Nothing is sent from here: "approve" readies the email, the owner sends it from their own email, then "sent".
+import type { Config } from "@netlify/functions";
+import { z } from "zod";
+import { addLeadFromLink, ensureLeadSeed, lastLeadRun, matchLeads } from "../lib/lead-run.mts";
+import type { Lead, LeadDecision, LeadEmail, LeadsResponse } from "../lib/model.mts";
+import { ensureSeed } from "../lib/seed.mts";
+import { getItem, listItems, putItem } from "../lib/store.mts";
+import { isSandbox } from "../lib/string.mts";
+
+const businessId = z.string().min(1);
+const leadId = z.string().min(1);
+const DecisionSchema = z.union([
+  z.object({ action: z.literal("search") }),
+  z.object({ action: z.literal("add"), businessId, url: z.string().trim().url("Paste the event's full link, starting with https://").refine((u) => /^https?:\/\//.test(u), "Use an http or https link") }),
+  z.object({ action: z.enum(["approve", "decline", "sent"]), businessId, leadId }),
+  z.object({ action: z.literal("edit"), businessId, leadId, subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000), to: z.string().trim().email("That email address doesn't look right").optional().or(z.literal("")) }),
+]) satisfies z.ZodType<LeadDecision>;
+
+const siteOf = (req: Request) => process.env.URL ?? new URL(req.url).origin;
+const ORDER: Record<LeadEmail["status"], number> = { drafted: 0, approved: 1, sent: 2, declined: 3 };
+
+async function view(businessId: string): Promise<LeadsResponse> {
+  const leads = (await listItems("leads"))
+    .filter((l) => l.status === "matched" || l.matches.some((m) => m.businessId === businessId && m.email && m.email.status !== "drafted"))
+    .flatMap((l) => {
+      const match = l.matches.find((m) => m.businessId === businessId);
+      if (!match) return [];
+      const { matches, ...lead } = l;
+      return [{ lead, match }];
+    })
+    // Waiting on the owner first, soonest event first.
+    .sort((a, b) => ORDER[a.match.email?.status ?? "drafted"] - ORDER[b.match.email?.status ?? "drafted"] || (a.lead.startsAt ?? "9").localeCompare(b.lead.startsAt ?? "9"));
+  return { leads, lastRun: await lastLeadRun(), sandbox: isSandbox() || leads.some((l) => l.lead.sandbox) };
+}
+
+// GET  /api/leads?business=…        → LeadsResponse (drafts emails for any lead not matched yet)
+// POST /api/leads  body: LeadDecision
+//   search:  start a lead search now (202)         add: read a pasted event link and draft its email
+//   approve: drafted → approved                    edit: new subject, body or address for a draft
+//   decline: drafted or approved → declined        sent: approved → sent, after the owner sends it
+export default async (req: Request) => {
+  await ensureSeed();
+  const site = siteOf(req);
+  if (await ensureLeadSeed()) await matchLeads(site);
+
+  if (req.method === "GET") {
+    const id = new URL(req.url).searchParams.get("business");
+    if (!id) return Response.json({ error: "Say which business: ?business=" }, { status: 400 });
+    if ((await listItems("leads")).some((l) => l.status === "found" && !l.matches.length)) await matchLeads(site);
+    return Response.json(await view(id));
+  }
+
+  const parsed = DecisionSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid decision" }, { status: 400 });
+  const d = parsed.data;
+
+  if (d.action === "search") {
+    // Netlify answers a background call with 202 at once; local dev runs it inline, so don't wait past 3s.
+    const started = fetch(`${site}/.netlify/functions/leads-background`, { method: "POST", body: "{}" }).catch((e: Error) => e);
+    const res = await Promise.race([started, new Promise<"running">((r) => setTimeout(() => r("running"), 3_000))]);
+    if (res instanceof Error || (res !== "running" && !res.ok)) return Response.json({ error: "Couldn't start a search. Try again in a moment." }, { status: 502 });
+    return Response.json({ started: true }, { status: 202 });
+  }
+
+  const business = await getItem("businesses", d.businessId);
+  if (!business) return Response.json({ error: "No such business" }, { status: 404 });
+
+  if (d.action === "add") {
+    try {
+      await addLeadFromLink(d.url, business.id, site);
+    } catch (e) {
+      return Response.json({ error: (e as Error).message }, { status: 422 });
+    }
+    return Response.json(await view(business.id));
+  }
+
+  const lead = await getItem("leads", d.leadId);
+  const match = lead?.matches.find((m) => m.businessId === business.id);
+  if (!lead || !match?.email) return Response.json({ error: "No such lead for this business" }, { status: 404 });
+  const email = match.email;
+  const refuse = (why: string) => Response.json({ error: why }, { status: 409 });
+  const now = new Date().toISOString();
+  let next: LeadEmail;
+  if (d.action === "edit") {
+    if (email.status !== "drafted") return refuse("Only a draft can be edited");
+    const { to: _old, ...rest } = email;
+    next = { ...rest, subject: d.subject, body: d.body, ...(d.to ? { to: d.to } : {}) };
+  } else if (d.action === "approve") {
+    if (email.status !== "drafted") return refuse(`This email is already ${email.status}`);
+    next = { ...email, status: "approved", decidedAt: now };
+  } else if (d.action === "decline") {
+    if (email.status === "sent" || email.status === "declined") return refuse(`This email is already ${email.status}`);
+    next = { ...email, status: "declined", decidedAt: now };
+  } else {
+    if (email.status !== "approved") return refuse("Approve the email before marking it sent");
+    next = { ...email, status: "sent", sentAt: now };
+  }
+  const updated: Lead = { ...lead, matches: lead.matches.map((m) => (m.businessId === business.id ? { ...m, email: next } : m)) };
+  await putItem("leads", updated);
+  return Response.json(await view(business.id));
+};
+
+export const config: Config = { path: "/api/leads", method: ["GET", "POST"] };

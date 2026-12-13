@@ -1,0 +1,45 @@
+# Leads: events that will need food
+
+Added 2026-12-12. Requests are people who already asked for catering; they're rare in public (the first live run kept 2 of 48 posts). **Leads** are events that will need food but where nobody has asked yet: hackathons, races, tournaments, school staff days, office openings. Their pages are public and list the date, place, headcount, meals and often a contact email.
+
+**Example:** [eeg/hack](https://hack.nyueeg.org/), the hackathon this project was built at. It runs Dec 11–13, 2026 at Bilt's NYC office (837 Washington St) for 150 student builders, serves breakfast on Sunday at 9:00, and lists eeg@stern.nyu.edu.
+
+## How it works
+
+1. **Find.** Every morning, String searches Google for event pages in NYC and Westchester, mostly on event sites that list one event per page: Luma, Eventbrite, RunSignup, Devpost and Meetup. The queries are in `LEAD_QUERIES` in `netlify/lib/lead-run.mts`. The owner can also paste an event's link on the Leads screen.
+2. **Read.** String's extractor reads each page against `LEAD_SCHEMA`: is it an upcoming event, its name, kind, dates, place, headcount, meals with times, organiser and public contact email. With no key, or if String fails, `readEventPage` reads the page with patterns instead. That reader is rougher but handles the hackathon page fully.
+3. **Check.** `checkLead` decides whether the business can feed the event:
+   - **Hard checks** for leads String found: the event isn't over; it's inside the delivery radius (events of 100+ people are offered up to 25 mi away, with a warning); the business makes the meal (no breakfast-only events for a sushi shop); the day isn't blocked.
+   - **A link the owner pasted** turns those same checks into warnings, because it's their call.
+   - **Other warnings:** short notice, no headcount, no email on the page.
+4. **Draft.** `draftLeadEmail` writes the offer from a template:
+   - The quote is the cheapest order from the menu that feeds the headcount.
+   - It includes the business's order page link.
+   - It says "if this one is covered, we'd love to feed your next event".
+   - When it's short notice, it asks them to reply today.
+5. **Approve and send.** The owner chooses Approve, Edit or Decline, then **Open in email**. That opens their own mail app with the email filled in. They press send, then tap **I sent it**. Nothing is sent by Proof.
+
+## Rules
+
+- **The email is never guessed.** It must be on the page, and an address the extractor returns that isn't in the page text is dropped. With no email, the card says to contact them through their page.
+- **Real leads go to every business; demo leads only to demo businesses.**
+- **Owner decisions are kept.** Once the owner approves, edits, sends or declines, re-matching keeps the email as it is.
+- **Demo leads are labelled sandbox** and say "don't send it". The demo seed includes the real eeg/hack lead while it's running, and four made-up Westchester leads.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `netlify/lib/leads.mts` | Pure rules: `LEAD_SCHEMA`, `buildLead`, `readEventPage`, `checkLead`, `draftLeadEmail`, `matchLead` |
+| `netlify/lib/lead-run.mts` | Search through String, read pages, `runLeadSearch`, `matchLeads`, `addLeadFromLink`, demo leads |
+| `netlify/functions/leads.mts` | `GET /api/leads?business=`, `POST /api/leads` (search, add, approve, edit, decline, sent) |
+| `netlify/functions/leads-background.mts` | One lead search (up to 15 min) |
+| `netlify/functions/find-leads.mts` | Daily at 7am New York |
+| `src/screens/Leads.tsx` | The Leads tab: paste a link, Find leads now, cards with the email |
+| `test/leads.test.mts` | 12 tests |
+
+## Not built yet
+
+- **Sending from Proof.** It would need an email provider (such as Resend or Gmail) connected to the owner's address. Approval would still be required.
+- **Replies and outcomes.** Replies go to the owner's inbox. Leads don't yet count on Sources or Earnings.
+- **Not tried live with a String key yet.** The search queries need tuning on a live run.
