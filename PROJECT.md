@@ -52,7 +52,8 @@ We are building Proof first for one real shop: **Sunshine Bagels**, 717 Saw Mill
 3. **Matches the right business.** A sushi request goes to a sushi shop, a cake request to a bakery. Each business is checked against what it makes, where it is, its minimum order and notice, and whether it is free that day.
 4. **Drafts the reply.** For each match, Proof drafts a short message with the business's offer, a price and an order or payment link. The owner approves it in the app before anything is sent (by text as a backup).
 5. **Takes the order.** The buyer orders and pays through the link; the order goes onto the business's calendar and prep sheet.
-6. **Learns.** Every request found, reply sent and order won is saved, so the agents learn which sources, phrasings and kinds of business turn into orders.
+6. **Advertises that the business caters** (new step, planned). String's agents decide what to post and when, from what people nearby are asking for, and Proof drafts posts for the business's own social accounts. The owner approves every post; at first they post it themselves. See `docs/feature-advertising.md`.
+7. **Learns.** Every request found, reply sent and order won is saved, so the agents learn which sources, phrasings and kinds of business turn into orders.
 
 ## Who it serves
 
@@ -207,8 +208,11 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 4. **Draft and approve:** the reply draft, approval in the app with push alerts, and sending. Text approval through Twilio comes later as a backup.
 5. **Order page:** a public page per business with the menu and a payment link.
 6. **Dashboard:** requests found, replies sent, orders won and revenue, by source.
+7. **Advertising:** posts for the business's own accounts, planned by String from local demand, approved by the owner (`docs/feature-advertising.md`).
 
 ## Open questions
+
+- **Advertising:** do owners want Proof to prepare posts for them, which accounts do they use, and can a small app like Proof get Meta's publishing permissions? String can't post (its social integrations are read-only, checked 2026-12-12). See `docs/feature-advertising.md`.
 
 Answers from web research on 2026-12-12 (Zach, with Claude). Nobody was contacted and nothing was signed up for. "Still open" means it needs a person to ask.
 
