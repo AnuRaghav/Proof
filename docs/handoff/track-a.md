@@ -1,6 +1,6 @@
 # Handoff: Track A, finding requests with String
 
-Built 2026-12-12 by Zach (Anu's track, taken over), straight on `main`. **Not yet run against String for real:** no `STRING_API_KEY` was available, so only the sandbox path and stubbed String responses are tested. Add the key to `.env` and Netlify, then click **Search now** on Sources.
+Built 2026-12-12 by Zach (Anu's track, taken over), straight on `main`. **Run against String for real on 2026-12-12** with a key in `.env` (see "First live run"). Add `STRING_API_KEY` in Netlify too (Site configuration → Environment variables) for the deployed site.
 
 ## What String can and can't reach (docs.usestring.ai, read 2026-12-12)
 
@@ -28,9 +28,20 @@ Built 2026-12-12 by Zach (Anu's track, taken over), straight on `main`. **Not ye
 
 10 Reddit searches (up to 250 rows, usually far fewer: ≤ $0.25), 7 Google searches (~$0.01), and at most 25 extractions (fetch $0.00025 each plus String's unpublished extraction fee). Hourly, that is up to about $6/day of Reddit rows in the worst case. Lower the schedule in `find-requests.mts` or `limit` in `string.mts` if needed.
 
+## First live run (2026-12-12, evening)
+
+- **Forums (10 NYC subreddits, past week):** 3 posts, 1 real request saved (r/AskNYC, "catering for a small party of 12 people"), 2 rejected.
+- **Social posts (Google, x.com/Threads/Instagram/Facebook):** 9 results, all rejected: they were businesses advertising catering, not people asking.
+- **The web (Google forum results):** 36 results, 25 read (the cap), 1 saved, 24 rejected (many outside NYC or not requests).
+- **What we learned and fixed:**
+  - Reddit rows come wrapped in `{ data: [...] }` (handled).
+  - Google search: `sortBy: "date"` returns nothing, so it's not sent. With `dateRange` set, result URLs are String redirect links; `resolveLink` follows one hop to the real post URL. `displayText` ("3 days ago") gives the post's age. `searchType: "forums"` finds Facebook groups and Reddit threads.
+  - The extractor is good at the yes/no and numbers but poor at text: food came back `null` or `","`, and cuisines landed in diets. `buildRequest` now keeps diets from a known list, turns the rest into the food, drops junk text, and reads food and headcount from the post when String misses them. It also drops posts String marks as outside the New York area.
+- **Local dev:** the Netlify Vite plugin doesn't read `.env`, so `vite.config.ts` loads it into the functions' environment. Locally a background run happens inline (about 2 minutes for all sources); "Search now" returns after 3 s either way.
+
 ## Still to do
 
-- **Run it for real** with `STRING_API_KEY` and check: the Reddit response envelope (`rows()` accepts a bare array, `data`, `rows` or `results`), search result dates, and how well the extractor fills the schema on Reddit pages.
+- Few real requests per run so far (2 of 48 posts). Worth widening the subreddits and Google queries, and running the extractor on comments.
 - Stories: no route through String today.
 - Source on/off is in code (`SOURCES`), not a toggle in the app.
 - "Found" counts requests for every business; the per-source "matched" and "won" are for the business being viewed.

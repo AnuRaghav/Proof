@@ -39,14 +39,16 @@ const SUBREDDITS = ["AskNYC", "nyc", "newyorkcity", "Brooklyn", "Queens", "Manha
 // One query per subreddit: String bills Reddit per row returned ($1 per 1,000 rows).
 const REDDIT_QUERY = "catering OR cater OR caterer";
 const SOCIAL_SITES = "(site:x.com OR site:threads.net OR site:instagram.com OR site:facebook.com)";
-const WEB_QUERIES = ['"looking for" catering NYC', '"need a caterer" NYC', '"catering recommendations" NYC', '"cater" "office" NYC breakfast OR lunch'];
+const SOCIAL_QUERIES = ["catering NYC", '"need catering" NYC', '"looking for" caterer NYC'];
+/** Google's "forums" results include Facebook groups and Reddit threads outside the subreddits above. */
+const FORUM_QUERIES = ["need a caterer NYC", "catering recommendations NYC event", "looking for catering NYC office", "who caters NYC party"];
 
 export type SourceConfig = { on: boolean; note: string };
 
 export const SOURCES: Record<SourceKind, SourceConfig> = {
   forum: { on: true, note: `Reddit: r/${SUBREDDITS.slice(0, 4).join(", r/")} and ${SUBREDDITS.length - 4} more NYC subreddits, newest posts this week` },
   social_post: { on: true, note: "Public posts on X, Threads, Instagram and Facebook that Google has indexed this week" },
-  web: { on: true, note: "Web search for NYC catering requests this week (forums, event pages)" },
+  web: { on: true, note: "Google's forum results this week: Facebook groups, Reddit and other forums" },
   social_story: { on: false, note: "String can't reach stories yet" },
   yelp: { on: false, note: "Comes from Yelp Request a Quote, not a String search (not connected)" },
   direct: { on: false, note: "Comes from your own order page and messages, not a String search" },
@@ -55,9 +57,10 @@ export const SOURCES: Record<SourceKind, SourceConfig> = {
 // ---- Searching ----
 
 type RedditPost = { title?: string; body?: string | null; permalink?: string; url?: string; createdAt?: string; isNsfw?: boolean; removedBy?: string | null; isStickied?: boolean };
-type SearchResult = { title?: string; url?: string; snippet?: string; date?: string; publishedDate?: string };
+/** A Google result through String. With dateRange set, url is a String redirect link (resolved below). */
+type SearchResult = { title?: string; url?: string; snippet?: string; displayText?: string; source?: string };
 
-/** String sometimes wraps rows; accept a bare array or common envelopes. */
+/** String wraps integration rows in { data: [...] }; accept a bare array or other envelopes too. */
 const rows = <T,>(r: any): T[] => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.rows) ? r.rows : Array.isArray(r?.results) ? r.results : []);
 
 const redditUrl = (p: RedditPost) => (p.permalink?.startsWith("http") ? p.permalink : p.permalink ? `https://www.reddit.com${p.permalink}` : (p.url ?? ""));
@@ -77,24 +80,43 @@ async function searchReddit(): Promise<RawPost[]> {
   );
 }
 
-async function searchWeb(source: "social_post" | "web", queries: string[]): Promise<RawPost[]> {
-  const results = await Promise.allSettled(queries.map((query) => stringCall("/search", { query, dateRange: "week", sortBy: "date", country: "us", language: "en" })));
-  const failed = results.filter((r) => r.status === "rejected");
-  if (failed.length === results.length) throw (failed[0] as PromiseRejectedResult).reason;
-  return results.flatMap((r) =>
-    r.status === "fulfilled"
-      ? rows<SearchResult>(r.value).map((res) => ({
-          source,
-          url: res.url ?? "",
-          // Search results rarely carry a post time; fall back to when we found it.
-          postedAt: parseDate(res.publishedDate ?? res.date) ?? new Date().toISOString(),
-          text: [res.title, res.snippet].filter(Boolean).join("\n\n"),
-        }))
-      : [],
-  );
+/** "3 days ago", "5 hours ago", "1 week ago" in a result's displayText → ISO time. Undefined if absent. */
+export function agoToIso(text = "", now = Date.now()): string | undefined {
+  const m = text.match(/(\d+)\s*(minute|min|hour|hr|day|week|month)s?\s+ago/i);
+  if (!m) return undefined;
+  const unit: Record<string, number> = { minute: 60_000, min: 60_000, hour: 3_600_000, hr: 3_600_000, day: 86_400_000, week: 604_800_000, month: 2_592_000_000 };
+  return new Date(now - Number(m[1]) * unit[m[2].toLowerCase()]).toISOString();
 }
 
-const parseDate = (s?: string) => (s && !Number.isNaN(Date.parse(s)) ? new Date(s).toISOString() : undefined);
+/** String's search returns its own redirect links when a date range is set; follow one hop to the real URL. */
+async function resolveLink(url: string): Promise<string> {
+  if (!url.startsWith("https://request.usestring.ai/")) return url;
+  try {
+    const res = await fetch(url, { redirect: "manual", headers: { Authorization: `Bearer ${process.env.STRING_API_KEY}` }, signal: AbortSignal.timeout(10_000) });
+    return res.headers.get("location") ?? url;
+  } catch {
+    return url;
+  }
+}
+
+async function searchWeb(source: "social_post" | "web", searches: object[]): Promise<RawPost[]> {
+  // sortBy "date" empties the results (tried 2026-12-12), so results come in Google's order.
+  const results = await Promise.allSettled(searches.map((body) => stringCall("/search", { dateRange: "week", country: "us", language: "en", ...body })));
+  const failed = results.filter((r) => r.status === "rejected");
+  if (failed.length === results.length) throw (failed[0] as PromiseRejectedResult).reason;
+  const found = results.flatMap((r) => (r.status === "fulfilled" ? rows<SearchResult>(r.value) : []));
+  return Promise.all(
+    found
+      .filter((res) => res.url)
+      .map(async (res) => ({
+        source,
+        url: await resolveLink(res.url!),
+        // Results rarely carry a time; "3 days ago" in displayText if present, else when we found it.
+        postedAt: agoToIso(res.displayText) ?? new Date().toISOString(),
+        text: [res.title, res.snippet].filter(Boolean).join("\n\n"),
+      })),
+  );
+}
 
 /**
  * Search one source for public posts that might be catering requests. Every candidate is returned;
@@ -106,8 +128,8 @@ export async function searchSource(source: SourceKind): Promise<RawPost[]> {
   if (!SOURCES[source].on) return [];
   const posts =
     source === "forum" ? await searchReddit()
-    : source === "social_post" ? await searchWeb("social_post", WEB_QUERIES.slice(0, 3).map((q) => `${SOCIAL_SITES} ${q}`))
-    : source === "web" ? await searchWeb("web", WEB_QUERIES)
+    : source === "social_post" ? await searchWeb("social_post", SOCIAL_QUERIES.map((q) => ({ query: `${SOCIAL_SITES} ${q}` })))
+    : source === "web" ? await searchWeb("web", FORUM_QUERIES.map((query) => ({ query, searchType: "forums" })))
     : [];
   const seen = new Set<string>();
   return posts.filter((p) => p.url && p.text && !seen.has(p.url) && seen.add(p.url));

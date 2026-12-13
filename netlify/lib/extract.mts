@@ -31,20 +31,26 @@ export const REQUEST_SCHEMA = {
       description:
         "True only if the author is asking someone to cater or supply food for a group or event that hasn't happened yet. False for reviews, jokes, news, a business advertising itself, a past event, or someone who already chose a caterer.",
     },
-    food: { type: ["string", "null"], description: "What food they want, in a few words, e.g. 'breakfast catering', 'birthday cake', 'sushi'." },
-    headcount: { type: ["integer", "null"], description: "How many people, if stated or clearly implied." },
+    inNewYorkArea: {
+      type: "boolean",
+      description: "True if the event is in New York City or its suburbs (Westchester, Long Island, northern New Jersey). False if it's clearly elsewhere.",
+    },
+    food: { type: ["string", "null"], description: "What food or cuisine they want, in a few words, e.g. 'breakfast catering', 'birthday cake', 'African or Jamaican food'." },
+    headcount: { type: ["integer", "null"], description: "How many people the food is for, e.g. 12 for 'a party of 12 people'." },
     eventDate: { type: ["string", "null"], description: "The event's date as YYYY-MM-DD, worked out from the post and when it was posted. Null if unknown." },
     eventTime: { type: ["string", "null"], description: "The event's start time as HH:MM (24h), if stated." },
     place: { type: ["string", "null"], description: "Neighbourhood, venue or city, e.g. 'Union Square', 'Astoria'." },
-    diets: { type: "array", items: { type: "string" }, description: "Dietary needs, lowercase: 'vegetarian', 'vegan', 'gluten-free', 'kosher', 'halal', 'nut-free'." },
+    diets: { type: "array", items: { type: "string" }, description: "Dietary restrictions only: vegetarian, vegan, gluten-free, kosher, halal, nut-free, dairy-free. Cuisines are not diets; put them in food." },
     budgetDollars: { type: ["number", "null"], description: "Total budget in US dollars, if stated." },
     likelihood: { type: "number", description: "0 to 1: how likely this post is to turn into a paid catering order for a local business." },
   },
-  required: ["isCateringRequest", "diets", "likelihood"],
+  required: ["isCateringRequest", "inNewYorkArea", "diets", "likelihood"],
 } as const;
 
 export type Extracted = {
   isCateringRequest: boolean;
+  /** Missing counts as yes: only a clear "elsewhere" drops a post. */
+  inNewYorkArea?: boolean;
   food?: string | null;
   headcount?: number | null;
   eventDate?: string | null;
@@ -66,16 +72,52 @@ export async function extractWithString(post: RawPost): Promise<Extracted | null
   return res as Extracted;
 }
 
+// String's extractor is reliable for the yes/no and for numbers, less so for text (tried 2026-12-12:
+// food came back null or ",", cuisines landed in diets). Code cleans its text and fills gaps from the post.
+
+const DIETS: Record<string, string> = {
+  vegetarian: "vegetarian", veggie: "vegetarian", vegan: "vegan", "gluten-free": "gluten-free", "gluten free": "gluten-free", gf: "gluten-free",
+  kosher: "kosher", halal: "halal", "nut-free": "nut-free", "nut free": "nut-free", "dairy-free": "dairy-free", "dairy free": "dairy-free",
+};
+const FOODS = ["sushi", "bagels", "pizza", "tacos", "cake", "cupcakes", "cookies", "pastries", "doughnuts", "donuts", "boba", "sandwiches", "dumplings", "bbq", "breakfast", "brunch", "lunch", "dinner", "dessert"];
+
+/** Text from the extractor, or undefined if it's junk ("," "null" "n/a" ""). */
+const cleanText = (s?: string | null) => {
+  const t = s?.trim().replace(/^[,;:\s]+|[,;:\s]+$/g, "");
+  return t && /[a-z]/i.test(t) && !/^(null|none|n\/a|unknown|not (stated|specified|mentioned))$/i.test(t) ? t.slice(0, 120) : undefined;
+};
+
+/** "party of 12 people", "for ~30", "40 guests" → the number. */
+export function headcountFrom(text: string): number | undefined {
+  const m = text.match(/\b(\d{1,4})\s*(\+\s*)?(people|ppl|guests|persons?|pax|kids|employees|attendees|folks)\b/i) ?? text.match(/\b(?:for|of)\s*(?:~|about |around |like |roughly )?(\d{1,4})\b(?!\s*(?:am|pm|th|st|nd|rd|%|\$|dollars|bucks|mins?|minutes|hours?|days?|weeks?))/i);
+  const n = m ? Number(m[1]) : NaN;
+  return n >= 2 && n <= 5000 ? n : undefined;
+}
+
+/** The first food word in the post, or "catering". */
+export const foodFrom = (text: string) => FOODS.find((f) => new RegExp(`\\b${f}\\b`, "i").test(text)) ?? "catering";
+
 /** Code checks String's answer and builds the request. Exported for tests. */
 export function buildRequest(post: RawPost, x: Extracted, now = new Date()): CateringRequest | null {
-  if (!x.isCateringRequest) return null;
+  if (!x.isCateringRequest || x.inNewYorkArea === false) return null;
   const eventAt =
     x.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(x.eventDate)
       ? nyTime(x.eventDate, x.eventTime && /^\d{2}:\d{2}$/.test(x.eventTime) ? x.eventTime : "12:00")
       : undefined;
   // The event has passed: nothing to win.
   if (eventAt && x.eventDate! < nyDate(now)) return null;
-  const clean = (s?: string | null) => (s?.trim() ? s.trim().slice(0, 120) : undefined);
+
+  // Diets from a known list; anything else String put there is a cuisine.
+  const diets = new Set<string>();
+  const cuisines: string[] = [];
+  for (const d of x.diets ?? []) {
+    const known = DIETS[d.toLowerCase().trim()];
+    if (known) diets.add(known);
+    else if (cleanText(d)) cuisines.push(cleanText(d)!);
+  }
+  const food = cleanText(x.food) ?? (cuisines.length ? `${cuisines.join(", ")} food` : foodFrom(post.text));
+  const headcount = Number.isInteger(x.headcount) && x.headcount! >= 2 && x.headcount! <= 5000 ? x.headcount! : headcountFrom(post.text);
+
   return {
     id: requestIdFor(post.url),
     source: post.source,
@@ -84,11 +126,11 @@ export function buildRequest(post: RawPost, x: Extracted, now = new Date()): Cat
     foundAt: now.toISOString(),
     text: post.text.slice(0, 2000),
     wants: {
-      food: clean(x.food),
-      headcount: Number.isInteger(x.headcount) && x.headcount! > 0 ? x.headcount! : undefined,
+      food,
+      headcount,
       eventAt,
-      place: clean(x.place),
-      diets: [...new Set((x.diets ?? []).map((d) => d.toLowerCase().trim()).filter(Boolean))].slice(0, 10),
+      place: cleanText(x.place),
+      diets: [...diets],
       budgetCents: typeof x.budgetDollars === "number" && x.budgetDollars > 0 ? Math.round(x.budgetDollars * 100) : undefined,
     },
     score: Math.min(1, Math.max(0, Number(x.likelihood) || 0)),

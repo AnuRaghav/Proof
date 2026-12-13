@@ -31,8 +31,10 @@ export default async (req: Request) => {
 
   if (req.method === "POST") {
     const site = process.env.URL ?? new URL(req.url).origin;
-    const res = await fetch(`${site}/.netlify/functions/search-background`, { method: "POST", body: "{}" }).catch((e: Error) => e);
-    if (res instanceof Error || !res.ok) return Response.json({ error: "Couldn't start a search. Try again in a moment." }, { status: 502 });
+    // Netlify answers a background call with 202 at once; local dev runs it inline, so don't wait past 3s.
+    const started = fetch(`${site}/.netlify/functions/search-background`, { method: "POST", body: "{}" }).catch((e: Error) => e);
+    const res = await Promise.race([started, new Promise<"running">((r) => setTimeout(() => r("running"), 3_000))]);
+    if (res instanceof Error || (res !== "running" && !res.ok)) return Response.json({ error: "Couldn't start a search. Try again in a moment." }, { status: 502 });
     return Response.json({ started: sourcesToSearch() }, { status: 202 });
   }
 
@@ -76,7 +78,8 @@ export default async (req: Request) => {
         label: labels[kind],
         on: SOURCES[kind].on,
         note: SOURCES[kind].note,
-        ...(runs[kind] && { lastRun: runs[kind] }),
+        // A sandbox run is stale once String is live (and the other way round).
+        ...(runs[kind] && runs[kind].sandbox === isSandbox() && { lastRun: runs[kind] }),
         foundThisWeek: rs.filter((r) => Date.parse(r.foundAt) >= since(7)).length,
         ...stats(rs, kind),
       };

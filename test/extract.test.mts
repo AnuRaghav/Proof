@@ -1,9 +1,9 @@
 // Track A owns this file.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRequest, looksLikeRequest, requestIdFor, toRequest, type Extracted } from "../netlify/lib/extract.mts";
+import { buildRequest, foodFrom, headcountFrom, looksLikeRequest, requestIdFor, toRequest, type Extracted } from "../netlify/lib/extract.mts";
 import type { RawPost } from "../netlify/lib/model.mts";
-import { searchSource } from "../netlify/lib/string.mts";
+import { agoToIso, searchSource } from "../netlify/lib/string.mts";
 
 const now = new Date("2026-12-13T13:00:00Z"); // Sunday 8am New York
 const post = (text: string, hoursAgo = 2, url = "https://www.reddit.com/r/AskNYC/comments/abc123/x/"): RawPost => ({
@@ -48,7 +48,7 @@ test("String's answer becomes a request; code checks every field", () => {
   assert.equal(req.status, "found");
   assert.deepEqual(req.wants, { food: "breakfast catering", headcount: 30, eventAt: "2026-12-18T08:00:00-05:00", place: "Union Square", diets: ["gluten-free"], budgetCents: 30000 });
   assert.equal(req.score, 1, "likelihood is clamped to 0–1");
-  assert.equal(buildRequest(p, extracted({ headcount: -3, eventDate: "next friday" }), now)!.wants.headcount, undefined);
+  assert.equal(buildRequest(p, extracted({ headcount: -3, eventDate: "next friday" }), now)!.wants.headcount, 30, "a bad number falls back to the post's own '~30 people'");
   assert.equal(buildRequest(p, extracted({ eventDate: "next friday" }), now)!.wants.eventAt, undefined);
 });
 
@@ -80,4 +80,36 @@ test("with a key, String's extractor is asked with the schema and its answer is 
     globalThis.fetch = realFetch;
     delete process.env.STRING_API_KEY;
   }
+});
+
+test("a post clearly outside New York is dropped", () => {
+  const p = post("Where can I get a large batch of Shish Barak for 10 people?");
+  assert.equal(buildRequest(p, extracted({ inNewYorkArea: false }), now), null);
+  assert.ok(buildRequest(p, extracted({ inNewYorkArea: true }), now));
+  assert.ok(buildRequest(p, extracted({}), now), "unknown counts as yes");
+});
+
+test("a search result's '3 days ago' becomes its post time", () => {
+  const t = now.getTime();
+  assert.equal(agoToIso("4 comments · 3 days ago", t), new Date(t - 3 * 86_400_000).toISOString());
+  assert.equal(agoToIso("5 hours ago", t), new Date(t - 5 * 3_600_000).toISOString());
+  assert.equal(agoToIso("10+ comments", t), undefined);
+});
+
+test("code fixes what String's extractor gets wrong (seen on a real r/AskNYC post)", () => {
+  const p = post("Places to order catering?\n\nHey I'm looking for recs for places that do catering for a small party of 12 people. African, Thai or Jamaican would be great.");
+  const req = buildRequest(p, extracted({ food: ",", headcount: null, place: ",null,", diets: ["African", "Thai", "Jamaican", "Vegan"] }), now)!;
+  assert.equal(req.wants.food, "African, Thai, Jamaican food");
+  assert.equal(req.wants.headcount, 12);
+  assert.equal(req.wants.place, undefined);
+  assert.deepEqual(req.wants.diets, ["vegan"]);
+});
+
+test("headcount and food from the post text", () => {
+  assert.equal(headcountFrom("breakfast for ~30 next Friday"), 30);
+  assert.equal(headcountFrom("40 guests at a rooftop party"), 40);
+  assert.equal(headcountFrom("for 8pm on the 20th"), undefined);
+  assert.equal(headcountFrom("budget of $500"), undefined);
+  assert.equal(foodFrom("Who can cater sushi for 20?"), "sushi");
+  assert.equal(foodFrom("Need a caterer for our office"), "catering");
 });

@@ -41,7 +41,7 @@ function SourcesBody({ s }: { s: SourcesResponse }) {
     <>
       {s.sandbox && (
         <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-          <SandboxTag /> Demo requests and orders are made up. Real finds appear alongside once String is searching.
+          <SandboxTag /> Demo requests and orders are made up and carry this tag. Finds from String don't.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
