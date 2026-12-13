@@ -581,7 +581,7 @@ export type LeadStep = { at: When; text: string; url?: string; agent?: number };
 export type LeadDecision =
   | { action: "search" }
   | { action: "add"; businessId: Id; url: string }
-  | { action: "approve" | "decline" | "sent"; businessId: Id; leadId: Id }
+  | { action: "approve" | "decline" | "sent" | "link"; businessId: Id; leadId: Id }
   | { action: "edit"; businessId: Id; leadId: Id; subject: string; body: string; to?: string }
   | { action: "radius"; businessId: Id; miles: number };
 

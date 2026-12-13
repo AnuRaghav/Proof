@@ -283,12 +283,13 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
   const menu = new Map(business.menu.map((m) => [m.id, m]));
   const status = email?.status ?? "drafted";
 
-  const act = async (action: "approve" | "decline" | "sent" | "edit") => {
+  const act = async (action: "approve" | "decline" | "sent" | "edit" | "link") => {
     setBusy(true);
     try {
       await api.decideLead(action === "edit" ? { action, businessId: business.id, leadId: lead.id, subject, body, to } : { action, businessId: business.id, leadId: lead.id });
       if (action === "approve") toast.success(email?.to ? "Approved. Whop emailed them the invoice; now send your email too." : lead.contactPhone ? "Approved. Call them, and use the email as your notes." : "Approved. Copy it and send it through their page.");
       if (action === "sent") toast.success("Marked as sent.");
+      if (action === "link") toast.success("Order link added. Whop emailed them the invoice; now send your email too.");
       if (action === "decline") toast("Declined. Nothing was sent.");
       setEditing(false);
       onChange();
@@ -427,6 +428,7 @@ function LeadCard({ item, business, onChange }: { item: LeadForBusiness; busines
           >
             <HugeiconsIcon icon={Copy01Icon} className="size-4" /> Copy
           </Button>
+          {email.to && !email.payUrl && <Button variant="glass" disabled={busy} onClick={() => act("link")}>Add order link</Button>}
           <Button variant="glass" disabled={busy} onClick={() => act("sent")}>I sent it</Button>
           <Button variant="ghost" disabled={busy} onClick={() => act("decline")}>Decline</Button>
         </div>

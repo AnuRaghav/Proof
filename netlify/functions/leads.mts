@@ -17,7 +17,7 @@ const leadId = z.string().min(1);
 const DecisionSchema = z.union([
   z.object({ action: z.literal("search") }),
   z.object({ action: z.literal("add"), businessId, url: z.string().trim().url("Paste the event's full link, starting with https://").refine((u) => /^https?:\/\//.test(u), "Use an http or https link") }),
-  z.object({ action: z.enum(["approve", "decline", "sent"]), businessId, leadId }),
+  z.object({ action: z.enum(["approve", "decline", "sent", "link"]), businessId, leadId }),
   z.object({ action: z.literal("radius"), businessId, miles: z.number().int().min(1, "At least 1 mi").max(100, "At most 100 mi") }),
   z.object({ action: z.literal("edit"), businessId, leadId, subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000), to: z.string().trim().email("That email address doesn't look right").optional().or(z.literal("")) }),
 ]) satisfies z.ZodType<LeadDecision>;
@@ -44,6 +44,7 @@ async function view(businessId: string): Promise<LeadsResponse> {
 //   search:  start a lead search now (202)         add: read a pasted event link and draft its email
 //   approve: drafted → approved                    edit: new subject, body or address for a draft
 //   decline: drafted or approved → declined        sent: approved → sent, after the owner sends it
+//   link:    an approved email from before invoices gets its order link (the invoice), on the owner's tap
 export default async (req: Request) => {
   await ensureSeed();
   const site = siteOf(req);
@@ -101,9 +102,10 @@ export default async (req: Request) => {
     if (email.status !== "drafted") return refuse("Only a draft can be edited");
     const { to: _old, ...rest } = email;
     next = { ...rest, subject: d.subject, body: d.body, ...(d.to ? { to: d.to } : {}) };
-  } else if (d.action === "approve") {
-    if (email.status !== "drafted") return refuse(`This email is already ${email.status}`);
-    next = { ...email, status: "approved", decidedAt: now };
+  } else if (d.action === "approve" || d.action === "link") {
+    if (d.action === "approve" && email.status !== "drafted") return refuse(`This email is already ${email.status}`);
+    if (d.action === "link" && (email.status !== "approved" || !email.to || email.payUrl)) return refuse("Only an approved email with an address and no order link yet can get one");
+    next = d.action === "approve" ? { ...email, status: "approved", decidedAt: now } : email;
     if (email.to) {
       try {
         const { draftId, payUrl } = await invoiceLead(business, lead, email, site);
