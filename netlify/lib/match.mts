@@ -66,6 +66,12 @@ export function itemsWithDiet(business: Business, groups: string[], diet: string
   return own.length ? own : business.menu.filter((m) => m.diets.includes(diet) && !/coffee|espresso|tea\b/i.test(m.name));
 }
 
+/** Menu items named for one of these food groups (none if no item is). */
+export function itemsNamed(business: Business, groups: string[]): MenuItem[] {
+  const words = FOODS.filter((g) => groups.includes(g[0])).flat();
+  return business.menu.filter((m) => words.some((w) => wordRe(w).test(m.name)));
+}
+
 /** Menu items that serve one of these food groups (all of the menu if none does). */
 export function itemsFor(business: Business, groups: string[]): MenuItem[] {
   const words = FOODS.filter((g) => groups.includes(g[0])).flat();

@@ -117,6 +117,7 @@ export async function recordPayment(p: { draftId: string; items: Order["items"];
     status: "paid",
     source: request.source,
     paidAt,
+    ...(request.fromPage?.adId && { adId: request.fromPage.adId }),
     ...(p.sandbox && { sandbox: true }),
   };
   await putItem("orders", order);

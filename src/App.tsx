@@ -9,6 +9,8 @@ import { Earnings } from "@/screens/Earnings";
 import { Menu } from "@/screens/Menu";
 import { OrderPage } from "@/screens/OrderPage";
 import { Orders } from "@/screens/Orders";
+import { Promote } from "@/screens/Promote";
+import { ShopPage } from "@/screens/ShopPage";
 import { Requests } from "@/screens/Requests";
 import { Setup } from "@/screens/Setup";
 import { Sources } from "@/screens/Sources";
@@ -21,6 +23,7 @@ const pages: Record<string, ComponentType> = {
   "/": Requests,
   "/orders": Orders,
   "/menu": Menu,
+  "/promote": Promote,
   "/sources": Sources,
   "/earnings": Earnings,
   "/setup": Setup,
@@ -47,6 +50,15 @@ export function App() {
     return (
       <MotionConfig reducedMotion="user" transition={t.enter()}>
         <OrderPage draftId={decodeURIComponent(order[1])} />
+      </MotionConfig>
+    );
+
+  // The business's own order page, where its ads send buyers: public, like the order page.
+  const shop = route.match(/^\/b\/([^/?#]+)(?:\?ad=([^&#]+))?/);
+  if (shop)
+    return (
+      <MotionConfig reducedMotion="user" transition={t.enter()}>
+        <ShopPage businessId={decodeURIComponent(shop[1])} adId={shop[2] && decodeURIComponent(shop[2])} />
       </MotionConfig>
     );
 

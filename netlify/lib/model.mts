@@ -31,6 +31,8 @@ export type Business = {
   whopCompanyId?: string;
   /** Owner's phone, for push alerts and the Twilio text backup. */
   ownerPhone?: string;
+  /** The business's own public social accounts (handle or profile URL), where its ads go. */
+  socials?: Partial<Record<AdPlatform, string>>;
   sandbox: boolean;
 };
 
@@ -67,6 +69,8 @@ export type CateringRequest = {
   score: number;
   status: "found" | "matched" | "skipped" | "expired";
   matches: Match[];
+  /** Set when a buyer ordered from the business's own order page (#/b/<id>), not from a reply; adId if they came from an ad. */
+  fromPage?: { adId?: Id };
   /** Made-up demo data; the app labels it "Sandbox". */
   sandbox?: boolean;
 };
@@ -111,6 +115,8 @@ export type Order = {
   source: SourceKind;
   /** When Whop reported the payment. */
   paidAt?: When;
+  /** The ad the buyer came from, if any. */
+  adId?: Id;
   sandbox?: boolean;
 };
 
@@ -237,3 +243,66 @@ export type SearchRun = {
 
 /** POST /api/message body: the owner's own message to a paying buyer, sent through Whop chat. */
 export type BuyerMessage = { businessId: Id; orderId: Id; text: string };
+
+// ---- Advertising (docs/feature-advertising.md) ----
+
+/** The business's own accounts an ad can go to. */
+export type AdPlatform = "instagram" | "facebook" | "x" | "threads";
+
+/** A post Proof drafts for the business's own account. Nothing is posted without the owner. Stored under ads/{id}. */
+export type Ad = {
+  id: Id;
+  businessId: Id;
+  platform: AdPlatform;
+  /** Monday (YYYY-MM-DD, New York) of the week it's planned for. */
+  weekOf: string;
+  text: string;
+  /** The menu items it offers. */
+  items: { menuItemId: Id; quantity: number }[];
+  /** Why Proof chose it, shown to the owner: "9 breakfast requests near you in the last 30 days". */
+  why: string[];
+  /** Where the buyer orders: the business's order page with this ad's id. */
+  orderUrl: string;
+  status: "drafted" | "approved" | "posted" | "skipped";
+  createdAt: When;
+  decidedAt?: When;
+  postedAt?: When;
+  /** Link to the post, if the owner gives it. */
+  postUrl?: string;
+  sandbox?: boolean;
+};
+
+/** GET /api/promote?business= */
+export type AdsResponse = {
+  ads: Ad[];
+  /** The business's order page, for its bio or link-in-bio. */
+  orderPageUrl: string;
+  /** Results of posted ads over the last 30 days. */
+  results: { posted: number; orders: number; revenueCents: number };
+  sandbox: boolean;
+};
+
+/** POST /api/promote body. "plan" drafts this week's ads now instead of waiting for the weekly run. */
+export type AdDecision =
+  | { businessId: Id; action: "plan" }
+  | { businessId: Id; adId: Id; action: "approve" | "skip" | "posted"; postUrl?: string }
+  | { businessId: Id; adId: Id; action: "edit"; text: string };
+
+/** GET /api/shop?business= : the business's own order page (#/b/<id>). Only what a buyer may see. */
+export type ShopView = {
+  business: Pick<Business, "id" | "name" | "location" | "deliveryRadiusMiles" | "minOrderCents" | "minNoticeHours" | "blockedDates" | "menu" | "sandbox">;
+  /** The ad's suggested items, if the buyer came from an ad. */
+  suggested?: { menuItemId: Id; quantity: number }[];
+  sandbox: boolean;
+};
+
+/** POST /api/shop body: start an order from the business's page. Returns { draftId } for #/o/<draftId>. */
+export type ShopOrder = {
+  businessId: Id;
+  adId?: Id;
+  /** YYYY-MM-DD and HH:MM, New York. */
+  eventDate: string;
+  eventTime: string;
+  headcount?: number;
+  items: { menuItemId: Id; quantity: number }[];
+};

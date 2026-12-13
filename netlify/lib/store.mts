@@ -3,7 +3,7 @@
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import { getStore } from "@netlify/blobs";
 import { z } from "zod";
-import type { Business, CateringRequest, Draft, Match, MenuItem, Order, Outcome } from "./model.mts";
+import type { Ad, Business, CateringRequest, Draft, Match, MenuItem, Order, Outcome } from "./model.mts";
 
 const id = z.string().min(1);
 const when = z.string().refine((s) => !Number.isNaN(Date.parse(s)), "Not a date-time");
@@ -33,6 +33,7 @@ export const BusinessSchema = z.object({
   blockedDates: z.array(date),
   whopCompanyId: z.string().optional(),
   ownerPhone: z.string().optional(),
+  socials: z.object({ instagram: z.string(), facebook: z.string(), x: z.string(), threads: z.string() }).partial().optional(),
   sandbox: z.boolean(),
 });
 
@@ -76,6 +77,7 @@ export const CateringRequestSchema = z.object({
   score: z.number().min(0).max(1),
   status: z.enum(["found", "matched", "skipped", "expired"]),
   matches: z.array(MatchSchema),
+  fromPage: z.object({ adId: id.optional() }).optional(),
   sandbox: z.boolean().optional(),
 });
 
@@ -92,6 +94,7 @@ export const OrderSchema = z.object({
   status: z.enum(["paid", "ready", "done", "refunded"]),
   source: SourceKindSchema,
   paidAt: when.optional(),
+  adId: id.optional(),
   sandbox: z.boolean().optional(),
 });
 
@@ -103,6 +106,23 @@ export const OutcomeSchema = z.object({
   result: z.enum(["paid", "declined", "expired", "no_reply"]),
   totalCents: cents.optional(),
   at: when,
+  sandbox: z.boolean().optional(),
+});
+
+export const AdSchema = z.object({
+  id,
+  businessId: id,
+  platform: z.enum(["instagram", "facebook", "x", "threads"]),
+  weekOf: date,
+  text: z.string().min(1),
+  items: lineItems,
+  why: z.array(z.string()),
+  orderUrl: z.string(),
+  status: z.enum(["drafted", "approved", "posted", "skipped"]),
+  createdAt: when,
+  decidedAt: when.optional(),
+  postedAt: when.optional(),
+  postUrl: z.string().optional(),
   sandbox: z.boolean().optional(),
 });
 
@@ -119,7 +139,8 @@ const sameTypes: [
   Same<z.infer<typeof CateringRequestSchema>, CateringRequest>,
   Same<z.infer<typeof OrderSchema>, Order>,
   Same<z.infer<typeof OutcomeSchema>, Outcome>,
-] = [true, true, true, true, true, true, true];
+  Same<z.infer<typeof AdSchema>, Ad>,
+] = [true, true, true, true, true, true, true, true];
 void sameTypes;
 
 const schemas = {
@@ -127,10 +148,11 @@ const schemas = {
   requests: CateringRequestSchema,
   orders: OrderSchema,
   outcomes: OutcomeSchema,
+  ads: AdSchema,
 };
 
 export type StoreName = keyof typeof schemas;
-export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome };
+export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome; ads: Ad };
 
 const blobs = (name: StoreName) => getStore({ name, consistency: "strong" });
 

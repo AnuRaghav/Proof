@@ -5,7 +5,8 @@
 //   POST /fetch                       {url, jsonSchema}                      → the extracted object (see extract.mts)
 // String can't reach Instagram/TikTok stories or keyword-search X/Instagram, so stories are off and
 // social posts come from web search limited to those sites. Public content only.
-import type { RawPost, SourceKind } from "./model.mts";
+import type { AdPlatform, RawPost, SourceKind } from "./model.mts";
+import type { OwnPost } from "./promote.mts";
 import { buildSeed } from "./seed.mts";
 
 /** True when STRING_API_KEY is missing, so searches return sandbox posts. */
@@ -188,4 +189,27 @@ export async function captureShot(url: string): Promise<{ bytes: Uint8Array; con
   if (blocked) return { blocked };
   if (!page.screenshot) return { blocked: "String returned no screenshot" };
   return { bytes: Buffer.from(page.screenshot.base64, "base64"), contentType: `image/${page.screenshot.format}` };
+}
+
+// ---- The business's own posts (advertising, docs/feature-advertising.md) ----
+// String reads public profiles signed out (docs.usestring.ai/sites, read 2026-12-12). It can't post, and
+// has no Threads integration, so Threads posts aren't read.
+//   POST /integrations/instagram/posts     {handle, pages}   → data[]: caption, url, takenAt
+//   POST /integrations/facebookpages/posts {page, pages}     → data[]: text, url, createdAt
+//   POST /integrations/x/posts             {account}         → data[]: text, url, createdAt
+
+/** The shop's recent public posts on the accounts it listed, so ads don't repeat them. Sandbox: none. Best effort. */
+export async function readOwnPosts(socials: Partial<Record<AdPlatform, string>> = {}): Promise<OwnPost[]> {
+  if (isSandbox()) return [];
+  const calls: Promise<OwnPost[]>[] = [];
+  const read = (platform: AdPlatform, path: string, body: object, text: (r: any) => string | null, at: (r: any) => string | null) =>
+    calls.push(
+      stringCall(path, body)
+        .then((r) => rows<any>(r).flatMap((row) => (text(row) ? [{ platform, text: text(row)!, postedAt: at(row) ?? undefined }] : [])))
+        .catch((e: Error) => (console.error(`readOwnPosts ${platform}:`, e.message), [])),
+    );
+  if (socials.instagram) read("instagram", "/integrations/instagram/posts", { handle: socials.instagram, pages: 1 }, (r) => r.caption, (r) => r.takenAt);
+  if (socials.facebook) read("facebook", "/integrations/facebookpages/posts", { page: socials.facebook, pages: 2 }, (r) => r.text, (r) => r.createdAt);
+  if (socials.x) read("x", "/integrations/x/posts", { account: socials.x }, (r) => r.text, (r) => r.createdAt);
+  return (await Promise.all(calls)).flat();
 }

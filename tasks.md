@@ -108,15 +108,15 @@ Prompt "Phase 2" in `BUILD_PLAN.md`, once all three tracks are merged.
 
 ## 7. Advertising that a business caters — Zach (new step)
 
-Plan and prompt in `docs/feature-advertising.md`. String plans and checks; the owner approves every post. String can't post to social media (its social integrations are read-only), so the first version is "Copy and open", like replies.
+Plan and prompt in `docs/feature-advertising.md`; first version built on `main`, see `docs/handoff/advertising.md`. String plans and checks; the owner approves every post. String can't post to social media (its social integrations are read-only), so the first version is "Copy and open", like replies.
 
 - [ ] Ask Sunshine Bagels: do they want ads, which accounts do they use (Instagram, Facebook, X, Threads), and do they have catering photos?
-- [ ] Model additions: `Ad`, `Order.adId`, `Business.socials`.
-- [ ] `promote.mts`: plan up to 2 posts a week per business from the requests Proof found nearby, open dates and seasons; template wording; items and prices from the menu.
-- [ ] `string.mts`: read the business's own public posts so ads don't repeat.
-- [ ] `promote-plan.mts` (weekly) and `promote.mts` (approve / edit / skip / posted).
-- [ ] A standing order page per business (`#/b/<id>`) that records which ad an order came from.
-- [ ] **Promote** screen: the week's drafts with why each was chosen, Approve / Edit / Skip, "Copy and open", "I posted it".
-- [ ] Earnings: an "Ads" line with posts, orders and revenue.
-- [ ] Tests in `test/promote.test.mts`.
+- [x] Model additions: `Ad`, `Order.adId`, `Business.socials`.
+- [x] `promote.mts`: plan up to 2 posts a week per business from the requests Proof found nearby, open dates and seasons; template wording; items and prices from the menu.
+- [x] `string.mts`: read the business's own public posts so ads don't repeat.
+- [x] `promote-plan.mts` (weekly) and `promote.mts` (approve / edit / skip / posted).
+- [x] A standing order page per business (`#/b/<id>`) that records which ad an order came from.
+- [x] **Promote** screen: the week's drafts with why each was chosen, Approve / Edit / Skip, "Copy and open", "I posted it".
+- [x] Earnings: an "Ads" line with posts, orders and revenue.
+- [x] Tests in `test/promote.test.mts`.
 - [ ] Later: posting through Meta's Graph and Threads APIs and the X API, after the owner connects the account. Check app review and X's prices first.

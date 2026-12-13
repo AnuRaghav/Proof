@@ -12,6 +12,8 @@ export default async (req: Request) => {
 
   const requests: RequestsResponse["requests"] = [];
   for (const { matches, ...request } of await listItems("requests")) {
+    // Orders from the business's own page need no reply; they show on Orders once paid.
+    if (request.fromPage) continue;
     const match = matches.find((m) => m.businessId === businessId);
     if (match) requests.push({ request, match });
   }

@@ -2,6 +2,8 @@
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import { useCallback, useEffect, useState } from "react";
 import type {
+  AdDecision,
+  AdsResponse,
   BuyerMessage,
   Business,
   BusinessList,
@@ -12,6 +14,8 @@ import type {
   OrdersResponse,
   RequestForBusiness,
   RequestsResponse,
+  ShopOrder,
+  ShopView,
   SourcesResponse,
 } from "../../netlify/lib/model.mts";
 
@@ -56,6 +60,11 @@ export const api = {
   createBusiness: (fields: BusinessUpdate & { name: string }) => post<Business>("/api/business", fields),
   /** Wipes and rewrites the sandbox data (demo reset). */
   reseed: () => post<{ reseeded: true }>("/api/seed", {}),
+  // Advertising (docs/feature-advertising.md)
+  ads: (businessId: string) => request<AdsResponse>(`/api/promote?business=${q(businessId)}`),
+  decideAd: (decision: AdDecision) => post<AdsResponse>("/api/promote", decision),
+  shop: (businessId: string, adId?: string) => request<ShopView>(`/api/shop?business=${q(businessId)}${adId ? `&ad=${q(adId)}` : ""}`),
+  startShopOrder: (order: ShopOrder) => post<{ draftId: string }>("/api/shop", order),
 };
 
 /** Loads on mount and whenever `load` changes; wrap `load` in useCallback. */

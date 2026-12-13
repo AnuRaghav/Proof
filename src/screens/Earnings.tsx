@@ -1,15 +1,34 @@
 // Track A owns this file. Found → matched → replied → paid, revenue by week and by source (brief: "Earnings").
 import { Loaded, Page, Panel, SandboxTag } from "@/components/parts";
-import { api, type SourcesResponse } from "@/lib/api";
+import { api, type AdsResponse, type SourcesResponse } from "@/lib/api";
 import { useBusinessData } from "@/lib/business";
 import { money } from "@/lib/format";
 
 export function Earnings() {
   const sources = useBusinessData(api.sources);
+  const ads = useBusinessData(api.ads);
   return (
     <Page title="Earnings" about="Requests found, replies sent, orders won and revenue, by source.">
       <Loaded state={sources}>{(s) => <EarningsBody s={s} />}</Loaded>
+      {ads.data && <AdsLine ads={ads.data} />}
     </Page>
+  );
+}
+
+/** Orders that came from the business's own posts (Promote), over the last 30 days. */
+function AdsLine({ ads }: { ads: AdsResponse }) {
+  const { posted, orders, revenueCents } = ads.results;
+  return (
+    <section aria-label="From your posts" className="flex flex-col gap-2">
+      <h2 className="label m-0 text-xs">From your posts (Promote)</h2>
+      <Panel className="flex flex-wrap items-baseline justify-between gap-3 p-4 text-sm">
+        <span>
+          <span className="num">{posted}</span> {posted === 1 ? "post" : "posts"} · <span className="num">{orders}</span> {orders === 1 ? "order" : "orders"}
+        </span>
+        <span className="num text-lg font-semibold">{money(revenueCents)}</span>
+        {posted === 0 && <span className="w-full text-ink-muted">No posts yet. <a href="#/promote">Draft this week's posts</a>.</span>}
+      </Panel>
+    </section>
   );
 }
 

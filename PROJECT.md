@@ -52,7 +52,7 @@ We are building Proof first for one real shop: **Sunshine Bagels**, 717 Saw Mill
 3. **Matches the right business.** A sushi request goes to a sushi shop, a cake request to a bakery. Each business is checked against what it makes, where it is, its minimum order and notice, and whether it is free that day.
 4. **Drafts the reply.** For each match, Proof drafts a short message with the business's offer, a price and an order or payment link. The owner approves it in the app before anything is sent (by text as a backup).
 5. **Takes the order.** The buyer orders and pays through the link; the order goes onto the business's calendar and prep sheet.
-6. **Advertises that the business caters** (new step, planned). String's agents decide what to post and when, from what people nearby are asking for, and Proof drafts posts for the business's own social accounts. The owner approves every post; at first they post it themselves. See `docs/feature-advertising.md`.
+6. **Advertises that the business caters** (first version built). String's agents decide what to post and when, from what people nearby are asking for, and Proof drafts posts for the business's own social accounts. The owner approves every post; at first they post it themselves. See `docs/feature-advertising.md`.
 7. **Learns.** Every request found, reply sent and order won is saved, so the agents learn which sources, phrasings and kinds of business turn into orders.
 
 ## Who it serves
@@ -197,6 +197,7 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 - **Track A, finding requests with String** (see `docs/handoff/track-a.md`): hourly searches of 10 NYC subreddits and Google (social posts and the web), a free keyword check, then String's schema extractor; requests saved once per URL; Sources with "Search now" and each run's result; Earnings with the funnel, revenue by week and estimated Whop fees. First live run found 2 real requests in 48 posts. String can't reach stories, so that source is off.
 - **Requests shows the real post.** Each card links to the original post. Two sandbox requests are real public r/Westchester posts (word for word, real links), so matched is now 11. String can screenshot public posts (`captureShot` in `string.mts`, served at `/api/shot`); it drops captcha and login-wall pages. Reddit and Facebook groups block it, Threads works.
 - **Track B, matching and approval** (see `docs/handoff/track-b.md`): matching rules in code (food, distance from a table of NYC and Westchester places, notice, blocked dates, budget against the minimum, diets as warnings), template replies with the order worked out from the menu, matching after every search, expiry of past events and day-old stories, and a waiting count on the Requests tab. Real finds only match real businesses.
+- **Advertising, first version** (see `docs/handoff/advertising.md`): a Promote screen with weekly post drafts for the business's own accounts, chosen from the requests Proof found nearby, the season and what the shop already posted (read through String). The owner approves each post and posts it (Copy and open). Each business has its own order page (`#/b/<id>`), and orders from posts are counted on Promote and Earnings. Nothing posts automatically.
 - Installable on a phone.
 - Live at https://proof-forcaster.netlify.app.
 

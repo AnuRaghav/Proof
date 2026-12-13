@@ -8,7 +8,7 @@ import { useBusiness, useBusinessData } from "@/lib/business";
 import { cn } from "@/lib/utils";
 import { MenuEditor, RulesEditor } from "@/screens/Menu";
 
-const steps = ["What you make", "Location and delivery", "Catering menu", "Minimums and dates", "Payouts (Whop)", "Alerts"] as const;
+const steps = ["What you make", "Location and delivery", "Catering menu", "Minimums and dates", "Payouts (Whop)", "Alerts", "Social accounts"] as const;
 
 /** Which steps look complete, so the owner sees what's left. */
 const complete = (b: Business) => [
@@ -18,6 +18,7 @@ const complete = (b: Business) => [
   b.minNoticeHours > 0,
   Boolean(b.whopCompanyId),
   Boolean(b.ownerPhone),
+  Object.values(b.socials ?? {}).some(Boolean),
 ];
 
 export function Setup() {
@@ -73,7 +74,8 @@ function StepBody({ step, business, onSaved }: { step: number; business: Busines
   if (step === 2) return <MenuEditor business={business} onSaved={saved} />;
   if (step === 3) return <RulesEditor business={business} onSaved={saved} only="rules" />;
   if (step === 4) return <Whop business={business} onSaved={saved} />;
-  return <Alerts business={business} onSaved={saved} />;
+  if (step === 5) return <Alerts business={business} onSaved={saved} />;
+  return <Socials business={business} onSaved={saved} />;
 }
 
 /** A small form: local state for the fields, one Save that sends a partial update. */
@@ -168,6 +170,34 @@ function Alerts({ business, onSaved }: { business: Business; onSaved: () => void
         <input className={inputClass} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!valid} />
       </Field>
       <SaveButton saving={saving} disabled={!valid} onClick={() => save({ ownerPhone: phone.replace(/[\s()-]/g, "") })} />
+    </>
+  );
+}
+
+const SOCIALS = [
+  { key: "instagram", label: "Instagram", placeholder: "@yourshop" },
+  { key: "facebook", label: "Facebook Page", placeholder: "facebook.com/yourshop" },
+  { key: "x", label: "X", placeholder: "@yourshop" },
+  { key: "threads", label: "Threads", placeholder: "@yourshop" },
+] as const;
+
+/** The business's own accounts: where Promote drafts posts for, and what String reads so posts don't repeat. */
+function Socials({ business, onSaved }: { business: Business; onSaved: () => void }) {
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...business.socials }));
+  useEffect(() => setValues({ ...business.socials }), [business]);
+  const { saving, save } = useSave(business, onSaved);
+  return (
+    <>
+      <p className="m-0 text-sm text-ink-muted">
+        Promote drafts posts for these accounts, and String reads their public posts so new ones don't repeat them. Proof never posts for you:
+        you approve each post and post it yourself. Leave them all empty to get drafts for Instagram and Facebook.
+      </p>
+      {SOCIALS.map((f) => (
+        <Field key={f.key} label={f.label}>
+          <input className={inputClass} value={values[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+        </Field>
+      ))}
+      <SaveButton saving={saving} onClick={() => save({ socials: Object.fromEntries(SOCIALS.map((f) => [f.key, (values[f.key] ?? "").trim()]).filter(([, v]) => v)) })} />
     </>
   );
 }

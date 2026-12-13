@@ -44,7 +44,9 @@ export default async (req: Request) => {
   const now = Date.now();
   const since = (days: number) => now - days * DAY;
   const [requests, orders, businesses, runs] = await Promise.all([listItems("requests"), listItems("orders"), listItems("businesses"), lastRuns()]);
-  const inWindow = requests.filter((r) => Date.parse(r.foundAt) >= since(WINDOW_DAYS));
+  // Orders started on a business's own page aren't finds; paid ones count as orders (source "direct").
+  const finds = requests.filter((r) => !r.fromPage);
+  const inWindow = finds.filter((r) => Date.parse(r.foundAt) >= since(WINDOW_DAYS));
   const ours = orders.filter((o) => o.businessId === businessId && o.status !== "refunded" && Date.parse(o.paidAt ?? o.eventAt) >= since(WINDOW_DAYS));
 
   const stats = (rs: CateringRequest[], kind?: SourceKind): SourceStats => {
@@ -85,7 +87,7 @@ export default async (req: Request) => {
       };
     }),
     total: stats(inWindow),
-    recent: [...requests]
+    recent: [...finds]
       .sort((a, b) => b.foundAt.localeCompare(a.foundAt))
       .slice(0, 15)
       .map(({ matches, ...request }) => ({ request, matchedBusinesses: matches.map((m) => names.get(m.businessId) ?? m.businessId) })),
