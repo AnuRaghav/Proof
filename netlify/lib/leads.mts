@@ -33,7 +33,7 @@ export const LEAD_SCHEMA = {
     startDate: { type: ["string", "null"], description: "First day, YYYY-MM-DD." },
     startTime: { type: ["string", "null"], description: "Start time on the first day, HH:MM (24h), if stated." },
     endDate: { type: ["string", "null"], description: "Last day, YYYY-MM-DD; the start date for a one-day event." },
-    place: { type: ["string", "null"], description: "Venue address or town, e.g. '837 Washington St, New York, NY'." },
+    place: { type: ["string", "null"], description: "Venue with its town or full address, e.g. 'New York Athletic Club, Pelham Manor, NY' or '837 Washington St, New York, NY'." },
     headcount: { type: ["integer", "null"], description: "How many people are expected, e.g. 150 for 'Join 150 student builders'." },
     meals: {
       type: "array",
@@ -83,6 +83,21 @@ const clean = (s?: string | null, max = 160) => {
   return t && /[a-z0-9]/i.test(t) && !/^(null|none|n\/a|unknown)$/i.test(t) ? t.slice(0, max) : undefined;
 };
 const EMAIL = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
+/** A meal or food break, by its label. */
+const MEAL_WORD = /\b(breakfast|brunch|lunch|dinner|supper|snacks?|coffee|refreshments|reception|food|meal|bagels?|pizza)\b/i;
+
+/**
+ * The venue with its town, so it can be placed. The extractor sometimes gives only the venue ("New York
+ * Athletic Club - Travers Island"); the town is usually printed right after it on the page.
+ */
+export function placeWithTown(place: string | undefined, pageText?: string): string | undefined {
+  if (!place || findPlace(place) || !pageText) return place;
+  const at = pageText.indexOf(place);
+  const near = at >= 0 ? pageText.slice(at + place.length, at + place.length + 120) : "";
+  const town = findPlace(near);
+  return town ? `${place}, ${town.name}` : place;
+}
+
 /** When each meal usually happens, if the page gives a day but no time. */
 const MEAL_TIME: Record<string, string> = { breakfast: "08:00", brunch: "10:30", lunch: "12:00", dinner: "18:00" };
 const mealName = (label: string) => label.trim().replace(/^\w/, (c) => c.toUpperCase());
@@ -107,9 +122,13 @@ export function buildLead(url: string, x: ExtractedLead, now = new Date(), found
   const meals = (x.meals ?? [])
     .map((m): Lead["meals"][number] | null => {
       const label = clean(m.label, 40);
-      if (!label) return null;
+      // The extractor sometimes puts the date line in as a "meal" ("Thursday, January 21 • 8 AM"): not a meal.
+      if (!label || !MEAL_WORD.test(label)) return null;
       const { date, time: inDate } = splitDate(m.date);
-      const time = isTime(m.time) ? m.time : (inDate ?? MEAL_TIME[label.toLowerCase()] ?? "12:00");
+      // No time given: a breakfast on the first day starts with the event; otherwise the meal's usual time.
+      const word = label.match(MEAL_WORD)![1].toLowerCase();
+      const morning = word === "breakfast" || word === "coffee" || word.startsWith("bagel");
+      const time = isTime(m.time) ? m.time : (inDate ?? (morning && date === start ? startTime : undefined) ?? MEAL_TIME[morning ? "breakfast" : word] ?? "12:00");
       return date ? { label: mealName(label), at: nyTime(date, time) } : { label: mealName(label) };
     })
     .filter((m): m is Lead["meals"][number] => m !== null && (!m.at || Date.parse(m.at) > now.getTime()));
@@ -135,7 +154,7 @@ export function buildLead(url: string, x: ExtractedLead, now = new Date(), found
     foundBy,
     startsAt: start ? nyTime(start, startTime ?? "09:00") : undefined,
     endsAt: end ? nyTime(end, "23:00") : undefined,
-    place: clean(x.place, 120),
+    place: placeWithTown(clean(x.place, 120), pageText),
     headcount,
     meals,
     organizer: clean(x.organizer, 100),
@@ -229,6 +248,9 @@ export function readEventPage(html: string): ExtractedLead {
 /** Events this big are offered up to BIG_EVENT_MILES away, outside the delivery radius, with a warning. */
 export const BIG_EVENT = 100;
 export const BIG_EVENT_MILES = 25;
+/** How far away a found event may be when the owner hasn't chosen (Leads screen). */
+export const LEAD_RADIUS = 15;
+export const leadRadius = (b: Pick<Business, "leadRadiusMiles">) => b.leadRadiusMiles ?? LEAD_RADIUS;
 const BREAKFAST_FOODS =["breakfast", "bagels", "bakery", "doughnuts", "pastries", "coffee"];
 const isMorning = (label: string) => /breakfast|brunch|coffee/i.test(label);
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: TZ });
@@ -284,8 +306,8 @@ export function checkLead(lead: Lead, business: Business, now = new Date()): Lea
   if (place) {
     miles = Math.round(milesBetween(business.location, place.at) * 10) / 10;
     if (miles > business.deliveryRadiusMiles) {
-      // A big event's order can pay for a longer trip, so String's finds for 100+ people reach further.
-      const reach = (lead.headcount ?? 0) >= BIG_EVENT ? BIG_EVENT_MILES : business.deliveryRadiusMiles;
+      // Shown up to the owner's lead distance with a warning; a big event's order can pay for a longer trip.
+      const reach = Math.max(leadRadius(business), (lead.headcount ?? 0) >= BIG_EVENT ? BIG_EVENT_MILES : 0);
       if (strict && miles > reach) return fail(`${miles} mi away`);
       warnings.push(`${miles} mi away, outside your ${business.deliveryRadiusMiles} mi delivery radius: offer pickup or a delivery fee`);
     } else reasons.push(`${miles} mi away`);

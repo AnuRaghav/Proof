@@ -21,6 +21,8 @@ export type Business = {
   /** Neighbourhood centre and how far it will deliver. */
   location: { lat: number; lng: number; label: string };
   deliveryRadiusMiles: number;
+  /** How far away an event String finds may be and still be shown as a lead (default 15 mi). Set on the Leads screen. */
+  leadRadiusMiles?: number;
   menu: MenuItem[];
   minOrderCents: number;
   /** Shortest notice it accepts, in hours. Catering is usually booked about a week ahead. */
@@ -414,4 +416,5 @@ export type LeadDecision =
   | { action: "search" }
   | { action: "add"; businessId: Id; url: string }
   | { action: "approve" | "decline" | "sent"; businessId: Id; leadId: Id }
-  | { action: "edit"; businessId: Id; leadId: Id; subject: string; body: string; to?: string };
+  | { action: "edit"; businessId: Id; leadId: Id; subject: string; body: string; to?: string }
+  | { action: "radius"; businessId: Id; miles: number };

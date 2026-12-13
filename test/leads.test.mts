@@ -7,6 +7,7 @@ import {
   matchLead, mentions, organizerLinksIn, phonesIn, readEventPage, validPhone, type ExtractedLead,
 } from "../netlify/lib/leads.mts";
 import { BAKERY_ID, SUSHI_ID, buildSeed } from "../netlify/lib/seed.mts";
+import { placeWithTown } from "../netlify/lib/leads.mts";
 
 const now = new Date("2026-12-12T23:30:00-05:00"); // Saturday night, during the hackathon
 const seed = buildSeed(now);
@@ -280,3 +281,46 @@ test("a phone-only lead matches, with a note to call", () => {
   assert.ok(check.match.reasons.includes("phone: (914) 693-2000"));
   assert.ok(check.match.warnings!.some((w) => /call them/.test(w)));
 });
+
+// What String's extractor returned for the WCA breakfast on Eventbrite (2026-12-13), and the page's text.
+const WCA_TEXT = "WCA Annual Business Breakfast featuring the Westchester County Executive by Westchester County Association New York Athletic Club - Travers Island · Pelham Manor, NY Thursday, January 21, 2027 • 8 AM - 10 AM";
+const wcaLead = () =>
+  buildLead(
+    "https://www.eventbrite.com/e/wca-annual-business-breakfast-tickets-2005725282312",
+    {
+      isUpcomingEvent: true, name: "WCA Annual Business Breakfast featuring the Westchester County Executive", kind: "conference",
+      startDate: "2027-01-21", startTime: "08:00", place: "New York Athletic Club - Travers Island",
+      meals: [{ label: "Thursday, January 21, 2027 • 8 AM - 10 A", date: "2027-01-21" }], likelihood: 0.6,
+    },
+    now, "search", WCA_TEXT,
+  )!;
+
+test("the town printed after a venue name places it", () => {
+  assert.equal(placeWithTown("New York Athletic Club - Travers Island", WCA_TEXT), "New York Athletic Club - Travers Island, Pelham Manor");
+  assert.equal(placeWithTown("837 Washington St, New York, NY", "anything"), "837 Washington St, New York, NY", "already placed");
+  assert.equal(placeWithTown("Somewhere Hall", "Somewhere Hall, Springfield"), "Somewhere Hall", "no known town near it");
+});
+
+test("a date line isn't a meal; the meal in the title is used, at its own time", () => {
+  assert.deepEqual(wcaLead().meals, [{ label: "Breakfast", at: "2027-01-21T08:00:00-05:00" }]);
+});
+
+test("a breakfast with no time starts with the event, whatever it's called", () => {
+  const x = { isUpcomingEvent: true, name: "WCA Annual Business Breakfast", startDate: "2027-01-21", startTime: "07:30", place: "Pelham Manor", likelihood: 0.6 };
+  const meals = (label: string) => buildLead("https://wca.test/", { ...x, meals: [{ label, date: "2027-01-21" }] }, now, "search")!.meals;
+  assert.equal(meals("Continental breakfast buffet/networking")[0].at, "2027-01-21T07:30:00-05:00");
+  assert.equal(meals("Networking lunch")[0].at, "2027-01-21T12:00:00-05:00");
+});
+
+test("a find past the delivery radius shows up to the owner's lead distance, with a warning", () => {
+  const lead = wcaLead();
+  const shown = checkLead(lead, bakery, now); // Pelham Manor is about 8 mi from Ardsley; delivery is 5 mi, leads 15
+  assert.ok(shown.ok, JSON.stringify(shown));
+  assert.ok(shown.match.warnings!.some((w) => /outside your 5 mi delivery radius/.test(w)));
+  assert.ok(shown.match.reasons.some((r) => r.startsWith("Breakfast Thu, Jan 21")));
+  assert.equal(checkLead(lead, { ...bakery, leadRadiusMiles: 5 }, now).ok, false, "the owner chose 5 mi");
+  const far = { ...lead, place: "Peekskill" }; // about 19 mi
+  assert.equal(checkLead(far, bakery, now).ok, false);
+  assert.ok(checkLead(far, { ...bakery, leadRadiusMiles: 25 }, now).ok);
+});
+

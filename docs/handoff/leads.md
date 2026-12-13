@@ -38,3 +38,15 @@ Built 2026-12-12 by Evan, on branch `worktree-leads`, then merged to `main`. See
 - **Tested live on 2026-12-13:** 21 results, 2 event lists, 76 steps, 5 new leads. It took about 3½ minutes, and no sessions were left running. The watch page allows framing (no `frame-ancestors` header).
 - **Billing:** String Browser bills for browser time. The Free plan allows 15-minute sessions and 3 at once, and each run uses one 14-minute session at most.
 
+## Lead distance, places and meals (2026-12-13)
+
+- **Why the WCA Business Breakfast didn't show:** String read it and found its contact, but three things hid it:
+  - The extractor gave only the venue, not Pelham Manor, and Pelham Manor wasn't a known town.
+  - It took the date line as the meal, at noon.
+  - Pelham Manor is 8.4 mi away, past the 5 mi delivery radius.
+- **Fixes:**
+  - The town is now read from the page text after the venue, and 15 more Westchester towns were added.
+  - Labels that aren't meals are dropped, and a breakfast with no time starts with the event.
+  - The owner sets the lead distance on the Leads screen (`leadRadiusMiles`, 15 mi by default), using POST /api/leads `{action: "radius"}`. Events past the delivery radius show with a warning.
+- **Checked live:** the WCA lead now shows at 15 mi and hides at 5 mi.
+

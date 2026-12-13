@@ -16,6 +16,11 @@ const PLACES: [string, number, number][] = [
   ["Chappaqua", 41.1595, -73.7648], ["Bronxville", 40.9381, -73.8321], ["Eastchester", 40.9584, -73.8085],
   ["Tuckahoe", 40.9504, -73.8273], ["Port Chester", 41.0018, -73.6657], ["Sleepy Hollow", 41.0857, -73.8585],
   ["Peekskill", 41.2901, -73.9204], ["Briarcliff Manor", 41.1457, -73.8237], ["Thornwood", 41.1234, -73.7793],
+  ["Pelham Manor", 40.8954, -73.8071], ["Pelham", 40.9098, -73.8079], ["Purchase", 41.0407, -73.7146],
+  ["Armonk", 41.1265, -73.714], ["Mount Kisco", 41.2043, -73.7271], ["Bedford", 41.2043, -73.6438],
+  ["Croton-on-Hudson", 41.2084, -73.8912], ["Yorktown Heights", 41.2709, -73.7776], ["Katonah", 41.2587, -73.6854],
+  ["Hawthorne", 41.1073, -73.7957], ["Somers", 41.3015, -73.7262], ["Rye Brook", 41.0193, -73.6835],
+  ["Ardsley-on-Hudson", 41.0265, -73.8743], ["Mount Pleasant", 41.1112, -73.7793], ["Cortlandt", 41.2557, -73.8693],
   // New York City
   ["Midtown", 40.7549, -73.984], ["Financial District", 40.7075, -74.0113], ["FiDi", 40.7075, -74.0113],
   ["Upper East Side", 40.7736, -73.9566], ["UES", 40.7736, -73.9566], ["Upper West Side", 40.787, -73.9754], ["UWS", 40.787, -73.9754],
@@ -41,7 +46,7 @@ const PLACES: [string, number, number][] = [
 ];
 
 // Names that are also everyday words match only when capitalised ("rye bread" isn't Rye, NY).
-const CASE_SENSITIVE = new Set(["Rye", "Harrison", "Chelsea"]);
+const CASE_SENSITIVE = new Set(["Rye", "Harrison", "Chelsea", "Purchase", "Somers"]);
 
 // Longest names first, so "East Harlem" wins over "Harlem" and "Hastings-on-Hudson" over "Hastings".
 const LOOKUP = PLACES.map(([name, lat, lng]) => ({ name, at: { lat, lng }, re: new RegExp(`(^|[^\\w])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w])`, CASE_SENSITIVE.has(name) || name === name.toUpperCase() ? "" : "i") })).sort(

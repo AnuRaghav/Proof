@@ -23,10 +23,11 @@ Added 2026-12-12. Requests are people who already asked for catering; they're ra
 
    **An event String found with no checked email or phone is dropped.** A pasted link is kept, with a warning. A phone-only lead gets a **Call** button, and the email becomes the owner's notes.
 4. **Check.** `checkLead` decides whether the business can feed the event:
-   - **Hard checks** for leads String found: the event isn't over; it's somewhere we can place; it's inside the delivery radius (events of 100+ people are offered up to 25 mi away, with a warning); the business makes the meal (no breakfast-only events for a sushi shop); the day isn't blocked.
+   - **Hard checks** for leads String found: the event isn't over; it's somewhere we can place; it's within the owner's lead distance (set on the Leads screen, 15 mi by default, 25 mi for events of 100+ people). Past the delivery radius it shows with a warning to offer pickup or a delivery fee (events of 100+ people are offered up to 25 mi away, with a warning); the business makes the meal (no breakfast-only events for a sushi shop); the day isn't blocked.
    - **A link the owner pasted** turns those same checks into warnings, because it's their call.
    - **Other warnings:** short notice, no headcount, no email on the page.
    - **Meals:** when the page has no schedule but the name says "Breakfast" (or brunch, lunch, dinner), that's the meal.
+   - **Cleaning up what the extractor returns:** a "meal" whose label names no food (such as the date line) is dropped. A breakfast with no time starts with the event. When the place is only a venue name, the town printed just after it on the page is added ("New York Athletic Club - Travers Island, Pelham Manor").
 5. **Draft.** `draftLeadEmail` writes the offer from a template:
    - The quote is the cheapest order from the menu that feeds the headcount.
    - It includes the business's order page link.

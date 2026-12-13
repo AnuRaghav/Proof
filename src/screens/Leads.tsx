@@ -50,14 +50,16 @@ export function Leads() {
     >
       <Loaded state={leads}>
         {(data) => (
-          <Loaded state={business}>{(b) => <LeadsBody data={data} business={b} onChange={leads.reload} />}</Loaded>
+          <Loaded state={business}>
+            {(b) => <LeadsBody data={data} business={b} onChange={leads.reload} onBusinessChange={business.reload} />}
+          </Loaded>
         )}
       </Loaded>
     </Page>
   );
 }
 
-function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business: Business; onChange: () => void }) {
+function LeadsBody({ data, business, onChange, onBusinessChange }: { data: LeadsResponse; business: Business; onChange: () => void; onBusinessChange: () => void }) {
   const running = isRunning(data.lastRun);
   // While a search runs, refresh every 3 seconds so its log and new leads appear without reloading.
   useEffect(() => {
@@ -77,6 +79,7 @@ function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business
   return (
     <>
       <AddLink businessId={business.id} onAdded={onChange} />
+      <LeadDistance business={business} onChange={() => { onChange(); onBusinessChange(); }} />
       <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
         {data.sandbox && <><SandboxTag /> Demo leads are made up and carry this tag.</>}
         {running ? (
@@ -112,6 +115,50 @@ function LeadsBody({ data, business, onChange }: { data: LeadsResponse; business
           ))
       )}
     </>
+  );
+}
+
+const DISTANCES = [3, 5, 10, 15, 25, 50];
+/** Default when the owner hasn't chosen: keep in step with LEAD_RADIUS in netlify/lib/leads.mts. */
+const DEFAULT_DISTANCE = 15;
+
+/** How far away an event may be and still show here. Events past the delivery radius carry a warning. */
+function LeadDistance({ business, onChange }: { business: Business; onChange: () => void }) {
+  const [miles, setMiles] = useState(business.leadRadiusMiles ?? DEFAULT_DISTANCE);
+  const [busy, setBusy] = useState(false);
+  const choices = [...new Set([...DISTANCES, miles])].sort((a, b) => a - b);
+  const choose = async (next: number) => {
+    const before = miles;
+    setMiles(next);
+    setBusy(true);
+    try {
+      await api.decideLead({ action: "radius", businessId: business.id, miles: next });
+      toast.success(`Showing events within ${next} mi`);
+      onChange();
+    } catch (e) {
+      setMiles(before);
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel as="div" className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4 text-sm">
+      <HugeiconsIcon icon={Location01Icon} size={18} className="text-ink-muted" />
+      <label htmlFor="lead-distance" className="font-semibold">Show events within</label>
+      <select
+        id="lead-distance"
+        value={miles}
+        disabled={busy}
+        onChange={(e) => choose(Number(e.target.value))}
+        className={cn(inputClass, "w-auto min-w-24")}
+      >
+        {choices.map((m) => <option key={m} value={m}>{m} mi</option>)}
+      </select>
+      <span className="text-ink-muted">
+        of {business.location.label}. You deliver within {business.deliveryRadiusMiles} mi; events further away say so, so you can offer pickup or a delivery fee.
+      </span>
+    </Panel>
   );
 }
 

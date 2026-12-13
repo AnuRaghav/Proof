@@ -27,6 +27,7 @@ export const BusinessSchema = z.object({
   cuisines: z.array(z.string()),
   location: z.object({ lat: z.number(), lng: z.number(), label: z.string() }),
   deliveryRadiusMiles: z.number().nonnegative(),
+  leadRadiusMiles: z.number().positive().max(100).optional(),
   menu: z.array(MenuItemSchema),
   minOrderCents: cents,
   minNoticeHours: z.number().nonnegative(),

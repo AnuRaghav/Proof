@@ -14,6 +14,7 @@ const DecisionSchema = z.union([
   z.object({ action: z.literal("search") }),
   z.object({ action: z.literal("add"), businessId, url: z.string().trim().url("Paste the event's full link, starting with https://").refine((u) => /^https?:\/\//.test(u), "Use an http or https link") }),
   z.object({ action: z.enum(["approve", "decline", "sent"]), businessId, leadId }),
+  z.object({ action: z.literal("radius"), businessId, miles: z.number().int().min(1, "At least 1 mi").max(100, "At most 100 mi") }),
   z.object({ action: z.literal("edit"), businessId, leadId, subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000), to: z.string().trim().email("That email address doesn't look right").optional().or(z.literal("")) }),
 ]) satisfies z.ZodType<LeadDecision>;
 
@@ -65,6 +66,13 @@ export default async (req: Request) => {
 
   const business = await getItem("businesses", d.businessId);
   if (!business) return Response.json({ error: "No such business" }, { status: 404 });
+
+  if (d.action === "radius") {
+    // How far away found events may be: re-match so leads appear or drop out at once.
+    await putItem("businesses", { ...business, leadRadiusMiles: d.miles });
+    await matchLeads(site);
+    return Response.json(await view(business.id));
+  }
 
   if (d.action === "add") {
     try {
