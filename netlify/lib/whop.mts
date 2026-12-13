@@ -159,3 +159,60 @@ export async function messageBuyer(business: Business, order: Order, text: strin
   const channel = await call("/channels", { kind: "support", account_id: accountId, customer_user_id: order.whopUserId });
   await call("/messages", { channel_id: channel.id, content: text });
 }
+
+// ---- Buyer chats, shown in the app with Whop's own chat element (@whop/elements-react) ----
+
+async function whopApi<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${apiBase()}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { Authorization: `Bearer ${process.env.WHOP_API_KEY}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`Whop ${path.split("?")[0]} answered ${res.status}${json?.error?.message ? `: ${json.error.message}` : ""}`);
+  return json as T;
+}
+
+export type BuyerChat = { channelId: string; customerUserId?: string; lastMessageAt?: string; awaitingReply: boolean };
+
+/**
+ * A short-lived token for the business owner to read and answer their support chats in the embedded element,
+ * plus the list of chats (Whop's channel list element doesn't show support chats to staff).
+ * Null when Whop isn't set up, so the app shows its sandbox state.
+ * shortcut: the token is minted for the Whop account's owner and the app has no sign-in yet, so anyone who opens the
+ * app can read these chats; put the app behind the owner's login before real buyers write in.
+ */
+export async function buyerChats(business: Business): Promise<{ token: string; accountId: string; chats: BuyerChat[] } | null> {
+  const accountId = whopAccount(business);
+  if (isSandbox() || !accountId) return null;
+  const company = await whopApi<{ owner_user: { id: string } }>(`/companies/${accountId}`);
+  const [{ token }, list] = await Promise.all([
+    whopApi<{ token: string }>("/access_tokens", {
+      account_id: accountId,
+      user_id: company.owner_user.id,
+      scoped_actions: ["support_chat:read", "support_chat:message:create"],
+    }),
+    whopApi<{ data: { id: string; last_message_at?: string | null; support?: { customer_user_id?: string; awaiting_reply?: boolean } | null }[] }>(
+      `/channels?kind=support&account_id=${accountId}&support_role=staff&order=last_message_at&direction=desc&first=50`,
+    ),
+  ]);
+  return {
+    token,
+    accountId,
+    chats: list.data.map((c) => ({
+      channelId: c.id,
+      customerUserId: c.support?.customer_user_id,
+      lastMessageAt: c.last_message_at ?? undefined,
+      awaitingReply: Boolean(c.support?.awaiting_reply),
+    })),
+  };
+}
+
+/** Opens (or returns the open) support chat with a paid order's buyer. Sends nothing: the owner writes in it. */
+export async function openBuyerChat(business: Business, order: Order): Promise<string> {
+  const accountId = whopAccount(business);
+  if (isSandbox() || !accountId || !order.whopUserId) throw new Error("This buyer can't be messaged through Whop.");
+  const channel = await whopApi<{ id: string }>("/channels", { kind: "support", account_id: accountId, customer_user_id: order.whopUserId });
+  return channel.id;
+}

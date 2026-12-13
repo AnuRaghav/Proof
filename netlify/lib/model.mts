@@ -424,3 +424,8 @@ export type LeadDecision =
   | { action: "approve" | "decline" | "sent"; businessId: Id; leadId: Id }
   | { action: "edit"; businessId: Id; leadId: Id; subject: string; body: string; to?: string }
   | { action: "radius"; businessId: Id; miles: number };
+
+/** GET /api/whop-chat?business=: what the Messages tab needs to show Whop's chat element. */
+export type BuyerChats =
+  | { sandbox: true }
+  | { sandbox: false; token: string; accountId: string; chats: { channelId: string; customerUserId?: string; lastMessageAt?: string; awaitingReply: boolean }[] };

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PostShot } from "@/components/PostShot";
-import { Loaded, Page, Panel, Pill, SandboxTag } from "@/components/parts";
+import { Loaded, Panel, Pill, SandboxTag } from "@/components/parts";
 import { Button } from "@/components/ui/button";
 import { api, type Business, type Decision, type RequestForBusiness } from "@/lib/api";
 import { useBusiness, useBusinessData } from "@/lib/business";
@@ -28,13 +28,14 @@ const tabOf = (r: RequestForBusiness): Tab => {
   return s === "approved" ? "approved" : s === "sent" ? "sent" : needsOwner(r) ? "needs" : "closed";
 };
 
-export function Requests() {
+/** People asking for catering, each with a drafted reply. A tab of the Inbox. */
+export function RequestsTab() {
   const requests = useBusinessData(api.requests);
   const business = useBusinessData(api.business);
   const [tab, setTab] = useState<Tab>("needs");
 
   return (
-    <Page title="Requests">
+    <div className="flex flex-col gap-4">
       <Loaded state={requests}>
         {({ requests: list }) => (
           <Loaded state={business}>
@@ -45,9 +46,9 @@ export function Requests() {
               if (tab === "needs") shown.sort(bySoonest);
               return (
                 <>
-                  <p className="-mt-2 m-0 max-w-[62ch] text-[15px] text-ink-muted">
+                  <p className="m-0 max-w-[62ch] text-[15px] text-ink-muted">
                     {list.length === 0 ? (
-                      <>No requests yet. String is searching public posts, NYC forums and the web; see <a href="#/sources">Sources</a>.</>
+                      "No requests yet. String searches public posts, forums and the web through the day."
                     ) : waiting.length === 0 ? (
                       "Nothing waiting. Proof keeps looking and will bring the next request here."
                     ) : (
@@ -58,15 +59,14 @@ export function Requests() {
                     )}
                   </p>
 
-                  <div role="tablist" aria-label="Filter requests" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface-1 p-1">
+                  <div role="group" aria-label="Filter requests" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface-1 p-1">
                     {tabs.map((t) => {
                       const count = list.filter((r) => tabOf(r) === t.id).length;
                       const active = tab === t.id;
                       return (
                         <button
                           key={t.id}
-                          role="tab"
-                          aria-selected={active}
+                          aria-pressed={active}
                           onClick={() => setTab(t.id)}
                           className={cn("relative flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm transition-colors", active ? "font-semibold text-on-ink" : "text-ink-muted hover:text-foreground")}
                         >
@@ -100,7 +100,7 @@ export function Requests() {
           </Loaded>
         )}
       </Loaded>
-    </Page>
+    </div>
   );
 }
 

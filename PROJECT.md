@@ -167,9 +167,8 @@ The earlier version of Proof forecast each day's sales (from register sales, wea
 
 | Route | Page | Phone tab |
 |---|---|---|
-| `#/` | **Requests:** matched requests with drafts to approve (home) | Yes |
+| `#/` | **Inbox** (home), four tabs: **Requests** (people asking, with drafted replies), **Leads** `#/leads` (events that will need food, with offer emails), **Posts** `#/promote` (posts for the shop's accounts, Facebook groups and r/Westchester, posted by the owner), **Messages** `#/messages` (Whop's chat element over the shop's buyer chats) | Yes |
 | `#/orders` | **Orders:** paid and upcoming orders, calendar and prep sheet | Yes |
-| `#/sources` | **Sources:** where String looks and what each source found | Yes |
 | `#/setup` | **Setup:** what the business makes, area, minimums, notice, blocked dates, Whop | Yes |
 | `#/menu` | **Catering menu** | Desktop |
 | `#/earnings` | **Earnings:** found → replied → won → revenue, by source | Desktop |

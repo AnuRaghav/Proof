@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   AdDecision,
   AdsResponse,
+  BuyerChats,
   BuyerMessage,
   Business,
   BusinessList,
@@ -58,6 +59,10 @@ export const api = {
   startCheckout: (order: CheckoutRequest) => post<CheckoutStart>("/api/checkout", order),
   /** The owner's message to a paying buyer, through Whop chat. Sandbox orders send nothing. */
   messageBuyer: (message: BuyerMessage) => post<{ sent: boolean; sandbox: boolean }>("/api/message", message),
+  /** A Whop chat token and the business's buyer chats, for the Messages tab. */
+  buyerChats: (businessId: string) => request<BuyerChats>(`/api/whop-chat?business=${q(businessId)}`),
+  /** Opens the Whop chat with a paid order's buyer (sends nothing). */
+  openBuyerChat: (businessId: string, orderId: string) => post<{ channelId: string }>("/api/whop-chat", { businessId, orderId }),
   /** Create a business; name is required. */
   createBusiness: (fields: BusinessUpdate & { name: string }) => post<Business>("/api/business", fields),
   /** Wipes and rewrites the sandbox data (demo reset). */
