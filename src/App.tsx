@@ -7,6 +7,7 @@ import { BusinessProvider } from "@/lib/business";
 import { t, dur } from "@/lib/motion";
 import { Earnings } from "@/screens/Earnings";
 import { Menu } from "@/screens/Menu";
+import { OrderDetail } from "@/screens/OrderDetail";
 import { OrderPage } from "@/screens/OrderPage";
 import { Orders } from "@/screens/Orders";
 import { Inbox, INBOX_TABS } from "@/screens/Inbox";
@@ -58,13 +59,15 @@ export function App() {
     );
 
   const Page = pages[route];
+  // One order's page, inside the Shell like Orders.
+  const orderPage = route.match(/^\/orders\/([^/?#]+)/);
   return (
     <MotionConfig reducedMotion="user" transition={t.enter()}>
       <TooltipProvider>
         <BusinessProvider>
           <Shell route={route}>
-            <motion.div key={Page ? route : "inbox"} initial={enter} animate={{ opacity: 1, y: 0 }} transition={t.enter(dur.medium)}>
-              {Page ? <Page /> : <Inbox route={INBOX_TABS.some((t) => t.route === route) ? route : "/"} />}
+            <motion.div key={Page || orderPage ? route : "inbox"} initial={enter} animate={{ opacity: 1, y: 0 }} transition={t.enter(dur.medium)}>
+              {orderPage ? <OrderDetail orderId={decodeURIComponent(orderPage[1])} /> : Page ? <Page /> : <Inbox route={INBOX_TABS.some((t) => t.route === route) ? route : "/"} />}
             </motion.div>
           </Shell>
         </BusinessProvider>

@@ -3,7 +3,7 @@
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import { getStore } from "@netlify/blobs";
 import { z } from "zod";
-import type { Ad, Business, CateringRequest, Draft, Lead, Match, MenuItem, Order, Outcome } from "./model.mts";
+import type { Ad, Business, CateringRequest, Draft, Lead, Match, MenuItem, Order, OrderThread, Outcome } from "./model.mts";
 
 const id = z.string().min(1);
 const when = z.string().refine((s) => !Number.isNaN(Date.parse(s)), "Not a date-time");
@@ -201,6 +201,13 @@ export const LeadSchema = z.object({
   sandbox: z.boolean().optional(),
 });
 
+export const OrderThreadSchema = z.object({
+  id,
+  businessId: id,
+  messages: z.array(z.object({ from: z.enum(["owner", "buyer"]), text: z.string().min(1).max(5000), at: when })),
+  sandbox: z.literal(true),
+});
+
 /**
  * Setup edits: any Business field except id and sandbox. Owners and Whop promo ids are set by the server
  * (sign-in, and making the codes in Whop), so Setup sends `firstOrderPercentOff` instead of codes.
@@ -222,7 +229,8 @@ const sameTypes: [
   Same<z.infer<typeof OutcomeSchema>, Outcome>,
   Same<z.infer<typeof AdSchema>, Ad>,
   Same<z.infer<typeof LeadSchema>, Lead>,
-] = [true, true, true, true, true, true, true, true, true];
+  Same<z.infer<typeof OrderThreadSchema>, OrderThread>,
+] = [true, true, true, true, true, true, true, true, true, true];
 void sameTypes;
 
 const schemas = {
@@ -232,10 +240,11 @@ const schemas = {
   outcomes: OutcomeSchema,
   ads: AdSchema,
   leads: LeadSchema,
+  messages: OrderThreadSchema,
 };
 
 export type StoreName = keyof typeof schemas;
-export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome; ads: Ad; leads: Lead };
+export type StoredType = { businesses: Business; requests: CateringRequest; orders: Order; outcomes: Outcome; ads: Ad; leads: Lead; messages: OrderThread };
 
 const blobs = (name: StoreName) => getStore({ name, consistency: "strong" });
 

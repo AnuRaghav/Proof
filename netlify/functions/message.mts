@@ -1,9 +1,9 @@
 // Track C owns this file. The owner messages a paying buyer through Whop chat.
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
-import type { BuyerMessage } from "../lib/model.mts";
+import type { BuyerMessage, OrderThread } from "../lib/model.mts";
 import { ownedBusiness } from "../lib/auth.mts";
-import { getItem } from "../lib/store.mts";
+import { getItem, putItem } from "../lib/store.mts";
 import { messageBuyer } from "../lib/whop.mts";
 
 const MessageSchema = z.object({
@@ -13,6 +13,8 @@ const MessageSchema = z.object({
 }) satisfies z.ZodType<BuyerMessage>;
 
 // POST /api/message  body: BuyerMessage. The text is the owner's own, typed in the app: that is the approval.
+//   Live order: sent to the buyer in the business's Whop support chat.
+//   Sandbox order: kept in the order's sandbox thread and sent to nobody; returns { sandbox: true, thread }.
 export default async (req: Request) => {
   const parsed = MessageSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid message" }, { status: 400 });
@@ -21,7 +23,11 @@ export default async (req: Request) => {
   if (business instanceof Response) return business;
   const order = await getItem("orders", orderId);
   if (!order || order.businessId !== businessId) return Response.json({ error: "No such order" }, { status: 404 });
-  if (order.sandbox) return Response.json({ sent: false, sandbox: true });
+  if (order.sandbox) {
+    const old = await getItem("messages", order.id);
+    const thread: OrderThread = { id: order.id, businessId, messages: [...(old?.messages ?? []), { from: "owner", text, at: new Date().toISOString() }], sandbox: true };
+    return Response.json({ sent: false, sandbox: true, thread: await putItem("messages", thread) });
+  }
   try {
     await messageBuyer(business, order, text);
   } catch (e) {

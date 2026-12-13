@@ -1,16 +1,24 @@
 // Track C owns this file. The public order page a buyer opens from the reply link (#/o/<draftId>).
 // Phone first, no account: check the suggested order, adjust it, pick pickup or delivery, pay.
+import { HugeiconsIcon } from "@hugeicons/react";
+import { BubbleChatIcon, Store01Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useState } from "react";
+import { BuyerChat } from "@/components/BuyerChat";
+import { ChatThread, usePoll } from "@/components/ChatThread";
 import { ProofLogo } from "@/components/ProofLogo";
 import { ErrorNote, Loaded, Panel, SandboxTag } from "@/components/parts";
 import { Button } from "@/components/ui/button";
-import { api, useData, type CheckoutView, type Order } from "@/lib/api";
+import { api, useData, type BuyerChatView, type CheckoutView, type Order } from "@/lib/api";
 import { money, whenNY } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { depositFor } from "../../netlify/lib/offers.mts";
 
+/** The buyer's private chat key: in the link Whop sends them back to after paying (?k=…), or set after a sandbox payment. */
+const keyInHash = () => new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("k") ?? undefined;
+
 export function OrderPage({ draftId }: { draftId: string }) {
   const view = useData(useCallback(() => api.checkout(draftId), [draftId]));
+  const [chatKey, setChatKey] = useState(keyInHash);
   return (
     <main className="mx-auto flex min-h-dvh max-w-[560px] flex-col gap-4 px-3.5 py-6">
       {view.error ? (
@@ -20,7 +28,23 @@ export function OrderPage({ draftId }: { draftId: string }) {
           {!view.error.includes("isn't active") && <ErrorNote message={view.error} onRetry={view.reload} />}
         </div>
       ) : (
-        <Loaded state={view}>{(v) => (v.paid ? <Paid view={v} /> : <OrderForm view={v} onPaid={view.reload} />)}</Loaded>
+        <Loaded state={view}>{(v) =>
+            v.paid ? (
+              <Paid view={v} chatKey={chatKey} />
+            ) : (
+              <OrderForm
+                view={v}
+                onPaid={(key) => {
+                  // Keep the key in the address, so this page (and a bookmark of it) still opens the chat later.
+                  if (key) {
+                    window.history.replaceState(null, "", `#/o/${encodeURIComponent(draftId)}?k=${encodeURIComponent(key)}`);
+                    setChatKey(key);
+                  }
+                  view.reload();
+                }}
+              />
+            )
+          }</Loaded>
       )}
       <footer className="mt-auto flex items-center gap-1.5 pt-6 text-xs text-ink-muted">
         <ProofLogo size={18} title={null} shine={false} /> Sent through Proof
@@ -45,7 +69,7 @@ function Header({ view }: { view: CheckoutView }) {
   );
 }
 
-function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: () => void }) {
+function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: (buyerKey?: string) => void }) {
   const { business } = view;
   // Start from the suggested order; the rest of the menu can be added at 0.
   const [qty, setQty] = useState<Record<string, number>>(() => Object.fromEntries(view.draft.items.map((i) => [i.menuItemId, i.quantity])));
@@ -69,7 +93,7 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: () => void })
       const items = Object.entries(qty).filter(([, q]) => q > 0).map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
       const res = await api.startCheckout({ draftId: view.draftId, items, fulfilment, sandboxPay: view.sandbox, ...(view.sandbox && code.trim() && { promoCode: code.trim() }) });
       if (res.url) window.location.href = res.url;
-      else onPaid();
+      else onPaid(res.buyerKey);
     } catch (e) {
       setError((e as Error).message);
       setPaying(false);
@@ -170,7 +194,7 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: () => void })
   );
 }
 
-function Paid({ view }: { view: CheckoutView }) {
+function Paid({ view, chatKey }: { view: CheckoutView; chatKey?: string }) {
   const paid = view.paid!;
   return (
     <>
@@ -190,6 +214,73 @@ function Paid({ view }: { view: CheckoutView }) {
         {paid.promoCode && <p className="m-0 text-sm text-ink-muted">First-order code {paid.promoCode} applied.</p>}
         <p className="m-0 text-sm text-ink-muted">{view.business.name} has your order.{view.sandbox ? " (Sandbox: no money moved.)" : ""}</p>
       </Panel>
+      {chatKey ? (
+        <BuyerMessages draftId={view.draftId} chatKey={chatKey} businessName={view.business.name} sandbox={view.sandbox} />
+      ) : (
+        <p className="m-0 px-1 text-sm text-ink-muted">
+          To message {view.business.name} about this order, open the link you were sent back to after paying.
+        </p>
+      )}
     </>
+  );
+}
+
+/** The chat with the business about this paid order. Only for the buyer: it needs the private key from their link. */
+function BuyerMessages({ draftId, chatKey, businessName, sandbox }: { draftId: string; chatKey: string; businessName: string; sandbox: boolean }) {
+  const chat = useData(useCallback(() => api.buyerChat(draftId, chatKey), [draftId, chatKey]));
+  const [live, setLive] = useState<BuyerChatView>();
+  const { data } = chat;
+  useEffect(() => setLive(data), [data]);
+  // The business's replies show up while the page is open (sandbox; Whop's element updates itself).
+  usePoll(
+    useCallback(() => {
+      if (sandbox) api.buyerChat(draftId, chatKey).then(setLive, () => {});
+    }, [sandbox, draftId, chatKey]),
+  );
+
+  return (
+    <Panel as="section" aria-label={`Messages with ${businessName}`} className="flex h-[min(520px,75dvh)] flex-col overflow-hidden p-0">
+      <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-3">
+          <HugeiconsIcon icon={Store01Icon} className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-semibold leading-tight">{businessName}</span>
+          <span className="text-xs text-ink-muted">Questions about your order? Message them here.</span>
+        </div>
+        {sandbox && <SandboxTag />}
+      </div>
+      {chat.error ? (
+        <p className="m-auto max-w-[32ch] p-6 text-center text-sm text-ink-muted">This chat link isn't active. Reply to {businessName} where you found them.</p>
+      ) : !live ? (
+        <p className="m-auto p-6 text-sm text-ink-muted">Opening the chat…</p>
+      ) : "messages" in live ? (
+        <ChatThread
+          messages={live.messages}
+          me="buyer"
+          them={businessName}
+          placeholder={`Message ${businessName}`}
+          onSend={async (text) => setLive(await api.buyerReply({ draftId, k: chatKey, text }))}
+          note="Sandbox: kept in Proof, the business sees it on their order page."
+          empty={() => (
+            <>
+              <span className="flex size-12 items-center justify-center rounded-full bg-surface-3">
+                <HugeiconsIcon icon={BubbleChatIcon} className="size-6" />
+              </span>
+              <div className="flex flex-col gap-1">
+                <span className="font-semibold">No messages yet</span>
+                <span className="max-w-[32ch] text-sm text-ink-muted">Ask about pickup, allergies or changes. Messages from {businessName} show up here.</span>
+              </div>
+            </>
+          )}
+        />
+      ) : "unavailable" in live ? (
+        <p className="m-auto max-w-[32ch] p-6 text-center text-sm text-ink-muted">{live.unavailable}</p>
+      ) : (
+        <div className="min-h-0 flex-1">
+          <BuyerChat token={live.token} accountId={live.accountId} channelId={live.channelId} height="100%" />
+        </div>
+      )}
+    </Panel>
   );
 }

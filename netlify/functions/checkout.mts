@@ -2,6 +2,7 @@
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import type { CheckoutRequest, CheckoutStart, CheckoutView } from "../lib/model.mts";
+import { buyerKey } from "../lib/buyer.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { depositFor, findPromo } from "../lib/offers.mts";
 import { findDraft, getItem } from "../lib/store.mts";
@@ -93,7 +94,7 @@ export default async (req: Request) => {
       ...(promo && { promo: { code: promo.code } }),
       sandbox: true,
     });
-    return Response.json({ orderId: order.id, totalCents, sandbox: true, ...(deposit && { dueNowCents: charged }) } satisfies CheckoutStart);
+    return Response.json({ orderId: order.id, totalCents, sandbox: true, buyerKey: buyerKey(draftId, true), ...(deposit && { dueNowCents: charged }) } satisfies CheckoutStart);
   }
 
   try {

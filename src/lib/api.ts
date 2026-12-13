@@ -6,6 +6,8 @@ import type {
   AdsResponse,
   BuyerChats,
   BuyerMessage,
+  BuyerChatView,
+  BuyerReply,
   Business,
   BusinessList,
   CheckoutRequest,
@@ -16,7 +18,9 @@ import type {
   LeadsResponse,
   Order,
   OrderAction,
+  OrderDetail,
   OrdersResponse,
+  OrderThread,
   RequestForBusiness,
   RequestsResponse,
   ShopOrder,
@@ -72,7 +76,13 @@ export const api = {
   /** Start paying: a Whop url to open, or (sandboxPay) the order it created. */
   startCheckout: (order: CheckoutRequest) => post<CheckoutStart>("/api/checkout", order),
   /** The owner's message to a paying buyer, through Whop chat. Sandbox orders send nothing. */
-  messageBuyer: (message: BuyerMessage) => post<{ sent: boolean; sandbox: boolean }>("/api/message", message),
+  messageBuyer: (message: BuyerMessage) => post<{ sent: boolean; sandbox: boolean; thread?: OrderThread }>("/api/message", message),
+  /** The buyer's side of the chat about their paid order; k is the private key from their link. */
+  buyerChat: (draftId: string, k: string) => request<BuyerChatView>(`/api/buyer-chat?draft=${q(draftId)}&k=${q(k)}`),
+  /** A sandbox buyer's reply to the business. */
+  buyerReply: (reply: BuyerReply) => post<BuyerChatView>("/api/buyer-chat", reply),
+  /** One order with its request and, for sandbox orders, the owner's messages. */
+  orderDetail: (businessId: string, orderId: string) => request<OrderDetail>(`/api/orders?business=${q(businessId)}&order=${q(orderId)}`),
   /** A Whop chat token and the business's buyer chats, for the Messages tab. */
   buyerChats: (businessId: string) => request<BuyerChats>(`/api/whop-chat?business=${q(businessId)}`),
   /** Opens the Whop chat with a paid order's buyer (sends nothing). */

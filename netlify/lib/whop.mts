@@ -6,6 +6,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Business, CateringRequest, Dispute, Draft, Order, PromoCode } from "./model.mts";
 import { findPromo, paidCents, planPromoCodes } from "./offers.mts";
 import { findDraft, getItem, listItems, putItem } from "./store.mts";
+import { buyerKey } from "./buyer.mts";
 
 /** True when WHOP_API_KEY is missing, so checkouts go to the sandbox order page. */
 export const isSandbox = () => !process.env.WHOP_API_KEY;
@@ -65,7 +66,8 @@ export async function startWhopCheckout(business: Business, chargeCents: number,
         items: JSON.stringify(meta.items),
         ...(deposit && { kind: "deposit", orderTotalCents: String(meta.orderTotalCents) }),
       },
-      redirect_url: `${site()}/#/o/${meta.draftId}`,
+      // Back to the order page with the buyer's private chat key (netlify/lib/buyer.mts).
+      redirect_url: `${site()}/#/o/${meta.draftId}?k=${buyerKey(meta.draftId, false)}`,
     }),
     signal: AbortSignal.timeout(15_000),
   });

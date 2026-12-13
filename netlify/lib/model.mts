@@ -277,7 +277,7 @@ export type CheckoutRequest = {
 };
 
 /** POST /api/checkout response: a Whop link to open, or (sandbox pay) the order it created. */
-export type CheckoutStart = { url?: string; orderId?: Id; totalCents: number; sandbox: boolean; /** What the buyer pays now, when it is a deposit. */ dueNowCents?: number };
+export type CheckoutStart = { url?: string; orderId?: Id; totalCents: number; sandbox: boolean; /** What the buyer pays now, when it is a deposit. */ dueNowCents?: number; /** Sandbox: the private chat key for the buyer's link. */ buyerKey?: string };
 
 /** POST /api/orders body: the owner refunds a buyer or bills a deposit order's balance. Both need the owner's tap. */
 export type OrderAction =
@@ -307,6 +307,36 @@ export type SearchRun = {
 
 /** POST /api/message body: the owner's own message to a paying buyer, sent through Whop chat. */
 export type BuyerMessage = { businessId: Id; orderId: Id; text: string };
+
+/**
+ * A sandbox order's messages. Sandbox buyers aren't on Whop, so the owner's messages are kept here and sent to
+ * nobody; live orders use Whop's own chat instead. Stored under messages/{orderId}.
+ */
+export type OrderThread = { id: Id; businessId: Id; messages: { from: "owner" | "buyer"; text: string; at: When }[]; sandbox: true };
+
+/**
+ * GET /api/buyer-chat?draft=&k=: the buyer's side of the chat about their paid order. `k` is the private key in the
+ * link the buyer got after paying (the plain #/o/<draft> link can be public, e.g. in a Reddit reply).
+ * Sandbox: the thread kept in Proof. Live: what Whop's chat element needs, signed in as the buyer.
+ */
+export type BuyerChatView =
+  | { businessName: string; sandbox: true; messages: OrderThread["messages"] }
+  | { businessName: string; sandbox: false; token: string; accountId: string; channelId: string }
+  | { businessName: string; sandbox: false; unavailable: string };
+
+/** POST /api/buyer-chat body: a sandbox buyer's reply. Live buyers write in Whop's chat. */
+export type BuyerReply = { draftId: Id; k: string; text: string };
+
+/** GET /api/orders?business=&order=: one order with what the owner needs to see on its page. */
+export type OrderDetail = {
+  order: Order;
+  /** The request it came from: what the buyer asked for and where. Left out for orders from the business's own page. */
+  request?: Pick<CateringRequest, "id" | "source" | "url" | "text" | "postedAt" | "wants" | "sandbox">;
+  /** Sandbox orders only. */
+  thread?: OrderThread;
+  /** Sandbox orders only: the buyer's private order link (#/o/<draft>?k=…), so the demo can show both sides. */
+  buyerLink?: string;
+};
 
 // ---- Advertising (docs/feature-advertising.md) ----
 
