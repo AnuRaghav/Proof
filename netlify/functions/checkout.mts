@@ -3,6 +3,7 @@ import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import type { CheckoutRequest, CheckoutStart, CheckoutView } from "../lib/model.mts";
 import { ensureSeed } from "../lib/seed.mts";
+import { depositFor, findPromo } from "../lib/offers.mts";
 import { findDraft, getItem } from "../lib/store.mts";
 import { isSandbox, paidOrderFor, priceOrder, recordPayment, startWhopCheckout, whopAccount } from "../lib/whop.mts";
 
@@ -11,6 +12,7 @@ const CheckoutRequestSchema = z.object({
   items: z.array(z.object({ menuItemId: z.string().min(1), quantity: z.number().int().min(0).max(500) })).max(50),
   fulfilment: z.enum(["pickup", "delivery"]),
   sandboxPay: z.boolean().optional(),
+  promoCode: z.string().trim().max(40).optional(),
 }) satisfies z.ZodType<CheckoutRequest>;
 
 const inactive = () => Response.json({ error: "This order link isn't active." }, { status: 404 });
@@ -36,25 +38,33 @@ export default async (req: Request) => {
     const found = await load(draftId);
     if (!found) return inactive();
     const { request, match, business } = found;
-    const { id, name, location, deliveryRadiusMiles, minOrderCents, menu, sandbox } = business;
+    const { id, name, location, deliveryRadiusMiles, minOrderCents, menu, sandbox, deposit } = business;
     const { items, totalCents, status, paymentUrl } = match.draft;
     const paid = await paidOrderFor(request, business.id);
     const sandboxed = sandbox || Boolean(request.sandbox) || isSandbox();
     const view: CheckoutView = {
       draftId,
-      business: { id, name, location, deliveryRadiusMiles, minOrderCents, menu, sandbox },
+      business: { id, name, location, deliveryRadiusMiles, minOrderCents, menu, sandbox, ...(deposit && { deposit }) },
       request: { eventAt: request.wants.eventAt, headcount: request.wants.headcount, place: request.wants.place },
       draft: { items, totalCents, status, paymentUrl },
       sandbox: sandboxed,
       canPay: sandboxed || Boolean(whopAccount(business)),
-      ...(paid && { paid: { orderId: paid.id, totalCents: paid.totalCents, fulfilment: paid.fulfilment } }),
+      ...(paid && {
+        paid: {
+          orderId: paid.id,
+          totalCents: paid.totalCents,
+          fulfilment: paid.fulfilment,
+          ...(paid.deposit && { depositCents: paid.deposit.cents, balanceCents: paid.deposit.balance.status === "paid" ? 0 : paid.deposit.balance.cents }),
+          ...(paid.promo && { promoCode: paid.promo.code }),
+        },
+      }),
     };
     return Response.json(view);
   }
 
   const parsed = CheckoutRequestSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid order" }, { status: 400 });
-  const { draftId, items, fulfilment, sandboxPay } = parsed.data;
+  const { draftId, items, fulfilment, sandboxPay, promoCode } = parsed.data;
   const found = await load(draftId);
   if (!found) return inactive();
   const { request, business } = found;
@@ -67,16 +77,28 @@ export default async (req: Request) => {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }
 
+  // Big orders pay a deposit now; the owner bills the rest later with a Whop invoice.
+  const deposit = depositFor(business, totalCents);
   const sandboxed = business.sandbox || Boolean(request.sandbox) || isSandbox();
   if (sandboxed) {
     if (!sandboxPay) return Response.json({ error: "This is a sandbox order: use Pay (sandbox)." }, { status: 400 });
-    const order = await recordPayment({ draftId, items, fulfilment, paymentId: `sandbox_${draftId}_${Date.now()}`, totalCents, sandbox: true });
-    return Response.json({ orderId: order.id, totalCents, sandbox: true } satisfies CheckoutStart);
+    // Stands in for Whop's checkout, which applies the code live: the discount comes off what's paid now.
+    const promo = promoCode ? findPromo(business, { code: promoCode }) : undefined;
+    if (promoCode && !promo) return Response.json({ error: `${promoCode} isn't a code ${business.name} offers.` }, { status: 400 });
+    const due = deposit?.cents ?? totalCents;
+    const charged = promo ? due - Math.round((due * promo.percentOff) / 100) : due;
+    const order = await recordPayment({
+      draftId, items, fulfilment, paymentId: `sandbox_${draftId}_${Date.now()}`, totalCents: charged,
+      ...(deposit && { orderTotalCents: totalCents - (due - charged) }),
+      ...(promo && { promo: { code: promo.code } }),
+      sandbox: true,
+    });
+    return Response.json({ orderId: order.id, totalCents, sandbox: true, ...(deposit && { dueNowCents: charged }) } satisfies CheckoutStart);
   }
 
   try {
-    const url = await startWhopCheckout(business, totalCents, { draftId, items, fulfilment });
-    return Response.json({ url, totalCents, sandbox: false } satisfies CheckoutStart);
+    const url = await startWhopCheckout(business, deposit?.cents ?? totalCents, { draftId, items, fulfilment, ...(deposit && { orderTotalCents: totalCents }) });
+    return Response.json({ url, totalCents, sandbox: false, ...(deposit && { dueNowCents: deposit.cents }) } satisfies CheckoutStart);
   } catch (e) {
     console.error("checkout:", e);
     return Response.json({ error: `Payment couldn't start. ${(e as Error).message}` }, { status: 502 });

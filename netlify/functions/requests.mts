@@ -1,5 +1,6 @@
 // Track B owns this file. The requests matched to one business, with that business's draft.
 import type { Config } from "@netlify/functions";
+import { ownedBusiness } from "../lib/auth.mts";
 import type { RequestsResponse } from "../lib/model.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { listItems } from "../lib/store.mts";
@@ -7,8 +8,9 @@ import { listItems } from "../lib/store.mts";
 // GET /api/requests?business=…   newest first. Other businesses' matches are left out.
 export default async (req: Request) => {
   await ensureSeed();
-  const businessId = new URL(req.url).searchParams.get("business");
-  if (!businessId) return Response.json({ error: "Say which business: ?business=" }, { status: 400 });
+  const owned = await ownedBusiness(req, new URL(req.url).searchParams.get("business"));
+  if (owned instanceof Response) return owned;
+  const businessId = owned.id;
 
   const requests: RequestsResponse["requests"] = [];
   for (const { matches, ...request } of await listItems("requests")) {

@@ -1,7 +1,8 @@
 // Track A owns this file. Where String looks, and what each source found, for Sources and Earnings.
 import type { Config } from "@netlify/functions";
 import { lastRuns, sourcesToSearch } from "../lib/finder.mts";
-import type { CateringRequest, SourceKind, SourcesResponse, SourceStats } from "../lib/model.mts";
+import { ownedBusiness } from "../lib/auth.mts";
+import type { CateringRequest, Order, SourceKind, SourcesResponse, SourceStats } from "../lib/model.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { listItems } from "../lib/store.mts";
 import { SOURCES, isSandbox } from "../lib/string.mts";
@@ -38,8 +39,9 @@ export default async (req: Request) => {
     return Response.json({ started: sourcesToSearch() }, { status: 202 });
   }
 
-  const businessId = new URL(req.url).searchParams.get("business");
-  if (!businessId) return Response.json({ error: "Say which business: ?business=" }, { status: 400 });
+  const owned = await ownedBusiness(req, new URL(req.url).searchParams.get("business"));
+  if (owned instanceof Response) return owned;
+  const businessId = owned.id;
 
   const now = Date.now();
   const since = (days: number) => now - days * DAY;
@@ -47,7 +49,10 @@ export default async (req: Request) => {
   // Orders started on a business's own page aren't finds; paid ones count as orders (source "direct").
   const finds = requests.filter((r) => !r.fromPage);
   const inWindow = finds.filter((r) => Date.parse(r.foundAt) >= since(WINDOW_DAYS));
-  const ours = orders.filter((o) => o.businessId === businessId && o.status !== "refunded" && Date.parse(o.paidAt ?? o.eventAt) >= since(WINDOW_DAYS));
+  const inRange = orders.filter((o) => o.businessId === businessId && Date.parse(o.paidAt ?? o.eventAt) >= since(WINDOW_DAYS));
+  const ours = inRange.filter((o) => o.status !== "refunded");
+  // An order's revenue is its value less any refund (a deposit order counts in full: the balance is billed later).
+  const value = (o: Order) => Math.max(0, o.totalCents - (o.refundedCents ?? 0));
 
   const stats = (rs: CateringRequest[], kind?: SourceKind): SourceStats => {
     const mine = rs.map((r) => r.matches.find((m) => m.businessId === businessId)).filter((m) => m !== undefined);
@@ -57,7 +62,7 @@ export default async (req: Request) => {
       matched: mine.length,
       replied: mine.filter((m) => m.draft?.status === "sent").length,
       won: won.length,
-      revenueCents: won.reduce((sum, o) => sum + o.totalCents, 0),
+      revenueCents: won.reduce((sum, o) => sum + value(o), 0),
     };
   };
 
@@ -67,7 +72,7 @@ export default async (req: Request) => {
   weeks.set(weekStart(new Date(now).toISOString()), weeks.get(weekStart(new Date(now).toISOString())) ?? { orders: 0, revenueCents: 0 });
   for (const o of ours) {
     const w = weeks.get(weekStart(o.paidAt ?? o.eventAt));
-    if (w) { w.orders++; w.revenueCents += o.totalCents; }
+    if (w) { w.orders++; w.revenueCents += value(o); }
   }
 
   const names = new Map(businesses.map((b) => [b.id, b.name]));
@@ -93,7 +98,12 @@ export default async (req: Request) => {
       .map(({ matches, ...request }) => ({ request, matchedBusinesses: matches.map((m) => names.get(m.businessId) ?? m.businessId) })),
     revenueByWeek: [...weeks].sort(([a], [b]) => a.localeCompare(b)).map(([weekStart, w]) => ({ weekStart, ...w })),
     // Whop's published domestic card rate, 2.7% + $0.30 per payment (docs.whop.com/fees, 2026-12-12).
-    estimatedFeesCents: ours.reduce((sum, o) => sum + Math.round(o.totalCents * 0.027) + 30, 0),
+    estimatedFeesCents: ours.reduce((sum, o) => sum + Math.round(o.totalCents * 0.027) + 30 * (o.deposit ? 2 : 1), 0),
+    refundedCents: inRange.reduce((sum, o) => sum + (o.refundedCents ?? 0), 0),
+    byCode: (owned.promoCodes ?? []).map((p) => {
+      const used = ours.filter((o) => o.promo?.code === p.code);
+      return { channel: p.channel, code: p.code, orders: used.length, revenueCents: used.reduce((sum, o) => sum + value(o), 0) };
+    }),
     sandbox: isSandbox() || requests.some((r) => r.sandbox),
   };
   return Response.json(body);

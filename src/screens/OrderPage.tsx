@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { api, useData, type CheckoutView, type Order } from "@/lib/api";
 import { money, whenNY } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { depositFor } from "../../netlify/lib/offers.mts";
 
 export function OrderPage({ draftId }: { draftId: string }) {
   const view = useData(useCallback(() => api.checkout(draftId), [draftId]));
@@ -52,19 +53,21 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: () => void })
   const [showAll, setShowAll] = useState(false);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string>();
-  useEffect(() => setError(undefined), [qty, fulfilment]);
+  const [code, setCode] = useState("");
+  useEffect(() => setError(undefined), [qty, fulfilment, code]);
 
   const suggested = new Set(view.draft.items.map((i) => i.menuItemId));
   const shown = business.menu.filter((m) => showAll || suggested.has(m.id) || (qty[m.id] ?? 0) > 0);
   const total = business.menu.reduce((sum, m) => sum + m.priceCents * (qty[m.id] ?? 0), 0);
   const underMin = total < business.minOrderCents;
+  const deposit = depositFor(business, total);
 
   const pay = async () => {
     setPaying(true);
     setError(undefined);
     try {
       const items = Object.entries(qty).filter(([, q]) => q > 0).map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
-      const res = await api.startCheckout({ draftId: view.draftId, items, fulfilment, sandboxPay: view.sandbox });
+      const res = await api.startCheckout({ draftId: view.draftId, items, fulfilment, sandboxPay: view.sandbox, ...(view.sandbox && code.trim() && { promoCode: code.trim() }) });
       if (res.url) window.location.href = res.url;
       else onPaid();
     } catch (e) {
@@ -117,10 +120,39 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: () => void })
         </span>
       </fieldset>
 
-      <Panel className="flex items-center justify-between p-4">
-        <span className="font-semibold">Total</span>
-        <span className="num text-lg font-semibold">{money(total)}</span>
+      <Panel className="flex flex-col gap-1.5 p-4">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold">Total</span>
+          <span className="num text-lg font-semibold">{money(total)}</span>
+        </div>
+        {deposit && (
+          <>
+            <div className="flex items-center justify-between text-sm">
+              <span>Deposit now ({business.deposit!.percent}%)</span>
+              <span className="num">{money(deposit.cents)}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm text-ink-muted">
+              <span>Balance, billed by {business.name} before your event</span>
+              <span className="num">{money(deposit.balanceCents)}</span>
+            </div>
+          </>
+        )}
       </Panel>
+      {view.sandbox ? (
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">First-order code (optional)</span>
+          <input
+            className="min-h-11 rounded-[10px] border border-line bg-transparent px-3 uppercase"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="From an email or post"
+            autoCapitalize="characters"
+          />
+          <span className="text-xs text-ink-muted">Sandbox: stands in for the code box on Whop's checkout.</span>
+        </label>
+      ) : (
+        <p className="m-0 text-xs text-ink-muted">Have a first-order code? Enter it on Whop's checkout, on the next page.</p>
+      )}
       {underMin && <p className="m-0 text-sm text-up">The minimum order is {money(business.minOrderCents)}.</p>}
       {error && <p role="alert" className="m-0 text-sm text-up">Payment didn't go through. {error}</p>}
 
@@ -128,7 +160,7 @@ function OrderForm({ view, onPaid }: { view: CheckoutView; onPaid: () => void })
         <p className="m-0 text-sm text-ink-muted">{business.name} can't take payment online yet. Reply to their message to order.</p>
       ) : (
         <Button size="lg" className="w-full" disabled={paying || underMin || total === 0} onClick={pay}>
-          {paying ? "Paying…" : view.sandbox ? `Pay ${money(total)} (sandbox)` : `Pay ${money(total)} with Whop`}
+          {paying ? "Paying…" : `Pay ${money(deposit?.cents ?? total)}${deposit ? " deposit" : ""}${view.sandbox ? " (sandbox)" : " with Whop"}`}
         </Button>
       )}
       <p className="m-0 text-center text-xs text-ink-muted">
@@ -149,6 +181,13 @@ function Paid({ view }: { view: CheckoutView }) {
           <span className="num">{money(paid.totalCents)}</span> · {paid.fulfilment === "pickup" ? `pickup in ${view.business.location.label}` : "delivery"}
           {view.request.eventAt ? ` · ${whenNY(view.request.eventAt)}` : ""}
         </p>
+        {paid.depositCents !== undefined && (
+          <p className="m-0 text-sm">
+            Deposit <span className="num">{money(paid.depositCents)}</span> paid.{" "}
+            {paid.balanceCents ? <>The <span className="num">{money(paid.balanceCents)}</span> balance comes from {view.business.name} through Whop before your event.</> : "The balance is paid too."}
+          </p>
+        )}
+        {paid.promoCode && <p className="m-0 text-sm text-ink-muted">First-order code {paid.promoCode} applied.</p>}
         <p className="m-0 text-sm text-ink-muted">{view.business.name} has your order.{view.sandbox ? " (Sandbox: no money moved.)" : ""}</p>
       </Panel>
     </>

@@ -21,6 +21,13 @@ export const MenuItemSchema = z.object({
   diets: z.array(z.string()),
 });
 
+export const PromoCodeSchema = z.object({
+  channel: z.enum(["leads", "posts"]),
+  code: z.string().min(1),
+  percentOff: z.number().int().min(1).max(100),
+  whopId: z.string().optional(),
+});
+
 export const BusinessSchema = z.object({
   id,
   name: z.string().min(1),
@@ -33,6 +40,9 @@ export const BusinessSchema = z.object({
   minNoticeHours: z.number().nonnegative(),
   blockedDates: z.array(date),
   whopCompanyId: z.string().optional(),
+  ownerWhopUserIds: z.array(z.string().min(1)).optional(),
+  deposit: z.object({ percent: z.number().int().min(1).max(99), fromCents: cents }).optional(),
+  promoCodes: z.array(PromoCodeSchema).optional(),
   ownerPhone: z.string().optional(),
   socials: z.object({ instagram: z.string(), facebook: z.string(), x: z.string(), threads: z.string() }).partial().optional(),
   sandbox: z.boolean(),
@@ -92,7 +102,29 @@ export const OrderSchema = z.object({
   fulfilment: z.enum(["pickup", "delivery"]),
   whopPaymentId: z.string(),
   whopUserId: z.string().optional(),
+  whopMemberId: z.string().optional(),
+  whopPaymentMethodId: z.string().optional(),
   status: z.enum(["paid", "ready", "done", "refunded"]),
+  deposit: z
+    .object({
+      cents,
+      balance: z.object({
+        cents,
+        status: z.enum(["due", "scheduled", "sent", "paid", "past_due", "void"]),
+        invoiceId: z.string().optional(),
+        chargeAt: when.optional(),
+        dueAt: when.optional(),
+        payUrl: z.string().optional(),
+        paidAt: when.optional(),
+        paymentId: z.string().optional(),
+      }),
+    })
+    .optional(),
+  refundedCents: cents.optional(),
+  dispute: z
+    .object({ id: z.string(), status: z.string(), reason: z.string().optional(), amountCents: cents, evidenceDueAt: when.optional(), inquiry: z.boolean().optional() })
+    .optional(),
+  promo: z.object({ code: z.string(), channel: z.enum(["leads", "posts"]) }).optional(),
   source: SourceKindSchema,
   paidAt: when.optional(),
   adId: id.optional(),
@@ -169,8 +201,14 @@ export const LeadSchema = z.object({
   sandbox: z.boolean().optional(),
 });
 
-/** Setup edits: any Business field except id and sandbox. */
-export const BusinessUpdateSchema = BusinessSchema.omit({ id: true, sandbox: true }).partial().strict();
+/**
+ * Setup edits: any Business field except id and sandbox. Owners and Whop promo ids are set by the server
+ * (sign-in, and making the codes in Whop), so Setup sends `firstOrderPercentOff` instead of codes.
+ */
+export const BusinessUpdateSchema = BusinessSchema.omit({ id: true, sandbox: true, ownerWhopUserIds: true, promoCodes: true })
+  .extend({ deposit: BusinessSchema.shape.deposit.nullable(), firstOrderPercentOff: z.number().int().min(0).max(50).optional() })
+  .partial()
+  .strict();
 
 // Fails to compile if a schema and its model type drift apart.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

@@ -14,18 +14,27 @@ import type {
   Decision,
   LeadDecision,
   LeadsResponse,
+  Order,
+  OrderAction,
   OrdersResponse,
   RequestForBusiness,
   RequestsResponse,
   ShopOrder,
+  Session,
   ShopView,
   SourcesResponse,
 } from "../../netlify/lib/model.mts";
 
 export type * from "../../netlify/lib/model.mts";
 
-/** Setup edits: any Business field except id and sandbox (matches BusinessUpdateSchema in store.mts). */
-export type BusinessUpdate = Partial<Omit<Business, "id" | "sandbox">>;
+/**
+ * Setup edits: any Business field except id and sandbox (matches BusinessUpdateSchema in store.mts).
+ * Owners and codes are set by the server: send firstOrderPercentOff (0 turns the offer off), and deposit: null to stop deposits.
+ */
+export type BusinessUpdate = Partial<Omit<Business, "id" | "sandbox" | "ownerWhopUserIds" | "promoCodes" | "deposit">> & {
+  deposit?: Business["deposit"] | null;
+  firstOrderPercentOff?: number;
+};
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
@@ -49,6 +58,11 @@ export const api = {
   /** Approve, edit, decline, or mark a draft sent. */
   decide: (decision: Decision) => post<RequestForBusiness>("/api/decide", decision),
   orders: (businessId: string) => request<OrdersResponse>(`/api/orders?business=${q(businessId)}`),
+  /** Refund a buyer through Whop, or bill a deposit order's balance with a Whop invoice. */
+  orderAction: (action: OrderAction) => post<Order>("/api/orders", action),
+  /** Whether Sign in with Whop is on, and who is signed in. Sign in by going to /api/auth/login. */
+  session: () => request<Session>("/api/auth"),
+  signOut: () => post<Session>("/api/auth/logout", {}),
   /** Per-source counts over the last 30 days, and recent finds (Sources and Earnings). */
   sources: (businessId: string) => request<SourcesResponse>(`/api/sources?business=${q(businessId)}`),
   /** Start a String search run now, for every source that is on. */

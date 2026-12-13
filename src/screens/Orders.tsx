@@ -1,10 +1,14 @@
 // Track C owns this file. Upcoming orders, a calendar of the next four weeks, and the prep sheet for a day.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { BuyerChat, CHAT_TOKEN_REFRESH_MS } from "@/components/BuyerChat";
 import { Loaded, Page, Panel, Pill, SandboxTag } from "@/components/parts";
-import { api, type Business, type Order } from "@/lib/api";
-import { useBusinessData } from "@/lib/business";
+import { Button } from "@/components/ui/button";
+import { api, type Business, type BuyerChats, type Order, type OrderAction } from "@/lib/api";
+import { useBusiness, useBusinessData } from "@/lib/business";
 import { foundWhere, money, whenNY } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { paidCents, PROMO_CHANNELS } from "../../netlify/lib/offers.mts";
 
 const nyDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const addDays = (date: string, n: number) => {
@@ -17,11 +21,18 @@ const dayName = (date: string, opts: Intl.DateTimeFormatOptions) => new Date(`${
 export function Orders() {
   const orders = useBusinessData(api.orders);
   const business = useBusinessData(api.business);
+  // Whop chat, for talking to a buyer inside their order. Sandbox: { sandbox: true }, and orders have no chat.
+  const chats = useBusinessData(api.buyerChats);
+  const { reload: reloadChats } = chats;
+  useEffect(() => {
+    const id = setInterval(reloadChats, CHAT_TOKEN_REFRESH_MS);
+    return () => clearInterval(id);
+  }, [reloadChats]);
   return (
     <Loaded state={business}>
       {(b) => (
         <Page title="Orders" about={`Paid catering orders, the next four weeks, and the ${sheetName(b).toLowerCase()} for a day.`}>
-          <Loaded state={orders}>{({ orders: list }) => <OrdersBody orders={list} business={b} />}</Loaded>
+          <Loaded state={orders}>{({ orders: list }) => <OrdersBody orders={list} business={b} chats={chats.data} onChange={orders.reload} />}</Loaded>
         </Page>
       )}
     </Loaded>
@@ -31,9 +42,10 @@ export function Orders() {
 /** "Bake sheet" for bakeries, "Prep sheet" for everyone else. */
 const sheetName = (b: Business) => (b.cuisines.includes("bakery") ? "Bake sheet" : "Prep sheet");
 
-function OrdersBody({ orders, business }: { orders: Order[]; business: Business }) {
+function OrdersBody({ orders, business, chats, onChange }: { orders: Order[]; business: Business; chats?: BuyerChats; onChange: () => void }) {
   const today = nyDay(new Date().toISOString());
   const live = orders.filter((o) => o.status !== "refunded");
+  const refunded = orders.filter((o) => o.status === "refunded").reverse();
   const byDay = useMemo(() => {
     const m = new Map<string, Order[]>();
     for (const o of live) m.set(nyDay(o.eventAt), [...(m.get(nyDay(o.eventAt)) ?? []), o]);
@@ -52,7 +64,7 @@ function OrdersBody({ orders, business }: { orders: Order[]; business: Business 
           <h2 className="label m-0 font-normal">Upcoming</h2>
           <Panel as="div" className="divide-y divide-line">
             {upcoming.length === 0 && <p className="m-0 p-4 text-sm text-ink-muted">No upcoming orders. Paid orders from approved replies show here.</p>}
-            {upcoming.map((o) => <OrderRow key={o.id} order={o} name={name} onPick={() => setDay(nyDay(o.eventAt))} />)}
+            {upcoming.map((o) => <OrderRow key={o.id} order={o} name={name} chats={chats} onChange={onChange} onPick={() => setDay(nyDay(o.eventAt))} />)}
           </Panel>
         </section>
 
@@ -94,7 +106,16 @@ function OrdersBody({ orders, business }: { orders: Order[]; business: Business 
         <section className="flex flex-col gap-2">
           <h2 className="label m-0 font-normal">Past</h2>
           <Panel as="div" className="divide-y divide-line">
-            {past.map((o) => <OrderRow key={o.id} order={o} name={name} />)}
+            {past.map((o) => <OrderRow key={o.id} order={o} name={name} chats={chats} onChange={onChange} />)}
+          </Panel>
+        </section>
+      )}
+
+      {refunded.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="label m-0 font-normal">Refunded</h2>
+          <Panel as="div" className="divide-y divide-line">
+            {refunded.map((o) => <OrderRow key={o.id} order={o} name={name} chats={chats} onChange={onChange} />)}
           </Panel>
         </section>
       )}
@@ -102,19 +123,109 @@ function OrdersBody({ orders, business }: { orders: Order[]; business: Business 
   );
 }
 
-function OrderRow({ order: o, name, onPick }: { order: Order; name: (id: string) => string; onPick?: () => void }) {
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+
+/** Where a deposit order's balance stands, in the owner's words. */
+function balanceLine(o: Order): string | null {
+  const d = o.deposit;
+  if (!d) return null;
+  const b = d.balance;
+  const paid = `${money(d.cents)} deposit paid`;
+  if (b.status === "paid") return `${paid} · balance ${money(b.cents)} paid${b.paidAt ? ` ${shortDay(b.paidAt)}` : ""}`;
+  if (b.status === "scheduled") return `${paid} · Whop charges the buyer's saved card ${money(b.cents)}${b.chargeAt ? ` on ${shortDay(b.chargeAt)}` : ""}`;
+  if (b.status === "sent") return `${paid} · Whop emailed an invoice for ${money(b.cents)}${b.dueAt ? `, due ${shortDay(b.dueAt)}` : ""}`;
+  if (b.status === "past_due") return `${paid} · the ${money(b.cents)} invoice is past due`;
+  if (b.status === "void") return `${paid} · the balance invoice was voided`;
+  return `${paid} · balance ${money(b.cents)} not billed yet`;
+}
+
+function OrderRow({ order: o, name, chats, onChange, onPick }: { order: Order; name: (id: string) => string; chats?: BuyerChats; onChange: () => void; onPick?: () => void }) {
+  const { businessId } = useBusiness();
+  const [busy, setBusy] = useState<OrderAction["action"] | "chat" | null>(null);
+  const [channelId, setChannelId] = useState<string | null>(null);
+  const left = paidCents(o) - (o.refundedCents ?? 0);
+  const canBill = o.deposit && ["due", "past_due"].includes(o.deposit.balance.status);
+  const liveChat = chats && !chats.sandbox && o.whopUserId ? chats : null;
+  const balance = balanceLine(o);
+
+  const act = async (action: OrderAction) => {
+    setBusy(action.action);
+    try {
+      await api.orderAction(action);
+      toast.success(action.action === "refund" ? "Refund sent through Whop" : "Balance billed through Whop");
+      onChange();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const refund = () => {
+    if (!businessId) return;
+    const typed = window.prompt(`Refund how much to the buyer's card? Up to ${money(left)}.`, (left / 100).toFixed(2));
+    if (typed === null) return;
+    const cents = Math.round(Number(typed.replace(/[$,\s]/g, "")) * 100);
+    if (!Number.isFinite(cents) || cents <= 0 || cents > left) return void toast.error(`Enter an amount up to ${money(left)}.`);
+    if (!window.confirm(`${o.sandbox ? "Sandbox: no money moves. " : ""}Whop refunds ${money(cents)} to the buyer's card and emails them. This can't be undone.`)) return;
+    void act({ businessId, orderId: o.id, action: "refund", ...(cents < left && { amountCents: cents }) });
+  };
+
+  const bill = () => {
+    if (!businessId || !o.deposit) return;
+    const how = o.whopPaymentMethodId ? "Whop charges the card the buyer saved, the day before the event" : "Whop emails the buyer an invoice, due at the event";
+    if (!window.confirm(`${o.sandbox ? "Sandbox: no money moves. " : ""}Bill the ${money(o.deposit.balance.cents)} balance? ${how}.`)) return;
+    void act({ businessId, orderId: o.id, action: "bill_balance" });
+  };
+
+  const chat = async () => {
+    if (channelId) return setChannelId(null);
+    if (!businessId) return;
+    setBusy("chat");
+    try {
+      setChannelId((await api.openBuyerChat(businessId, o.id)).channelId);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-1 p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         {onPick ? <button type="button" className="min-h-6 font-semibold underline-offset-4 hover:underline" onClick={onPick}>{whenNY(o.eventAt)}</button> : <strong>{whenNY(o.eventAt)}</strong>}
         <Pill tone={o.status === "paid" ? "done" : "neutral"}>{o.status}</Pill>
+        {o.dispute && <Pill tone="needs">disputed</Pill>}
+        {o.promo && <Pill tone="neutral">code {o.promo.code}</Pill>}
         {o.sandbox && <SandboxTag />}
       </div>
       <span>{o.items.map((i) => `${i.quantity} × ${name(i.menuItemId)}`).join(", ")}</span>
       <span className="text-ink-muted">
         {o.fulfilment} · <span className="num">{money(o.totalCents)}</span> · found {foundWhere[o.source]}
+        {o.promo ? ` · first-order code from ${PROMO_CHANNELS[o.promo.channel].toLowerCase()}` : ""}
       </span>
-      {o.whopUserId && <a href="#/messages" className="self-start text-sm">Message the buyer on Whop</a>}
+      {balance && <span className={cn(o.deposit?.balance.status === "past_due" ? "text-up" : "text-ink-muted")}>{balance}</span>}
+      {(o.refundedCents ?? 0) > 0 && <span className="text-ink-muted">Refunded <span className="num">{money(o.refundedCents!)}</span> through Whop</span>}
+      {o.dispute && (
+        <span className="text-up">
+          {o.dispute.inquiry ? "The buyer's bank is asking about" : "The buyer's bank opened a dispute on"} <span className="num">{money(o.dispute.amountCents)}</span>
+          {o.dispute.reason ? ` (${o.dispute.reason})` : ""}: {o.dispute.status.replace(/_/g, " ")}. Answer it in your Whop dashboard
+          {o.dispute.evidenceDueAt ? ` by ${shortDay(o.dispute.evidenceDueAt)}` : ""}.
+        </span>
+      )}
+      {(canBill || left > 0 || liveChat) && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          {canBill && <Button size="sm" className="min-h-11" disabled={busy !== null} onClick={bill}>{busy === "bill_balance" ? "Billing…" : `Bill the ${money(o.deposit!.balance.cents)} balance`}</Button>}
+          {liveChat && <Button size="sm" variant="glass" className="min-h-11" disabled={busy !== null} aria-expanded={Boolean(channelId)} onClick={chat}>{busy === "chat" ? "Opening…" : channelId ? "Hide chat" : "Chat with the buyer"}</Button>}
+          {left > 0 && !o.dispute && <Button size="sm" variant="ghost" className="min-h-11" disabled={busy !== null} onClick={refund}>{busy === "refund" ? "Refunding…" : "Refund"}</Button>}
+        </div>
+      )}
+      {liveChat && channelId && (
+        <div className="mt-2 overflow-hidden rounded-[12px] border border-line">
+          <BuyerChat token={liveChat.token} accountId={liveChat.accountId} channelId={channelId} height="min(420px, 60dvh)" />
+        </div>
+      )}
     </div>
   );
 }

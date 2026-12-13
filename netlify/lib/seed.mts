@@ -8,6 +8,7 @@
 // 41 requests found, 11 matched to the bakery (2 are real public posts), 6 replies sent, 3 orders won, $512.
 // Shared file: tracks may add to it, not rename or remove (BUILD_PLAN.md, "Contracts").
 import type { Business, CateringRequest, Draft, Match, Order, Outcome, RawPost, SourceKind } from "./model.mts";
+import { planPromoCodes } from "./offers.mts";
 import { clearStore, listItems, putItem } from "./store.mts";
 
 export const BAKERY_ID = "sandbox-sunshine-bagels";
@@ -74,6 +75,9 @@ function businesses(today: string): Business[] {
       minOrderCents: 6000,
       minNoticeHours: 48,
       blockedDates: [`${year}-12-24`, `${year}-12-25`],
+      // Placeholders until the owners say: a quarter down on orders of $250 or more, and 10% off a first order.
+      deposit: { percent: 25, fromCents: 25000 },
+      promoCodes: planPromoCodes({ name: "Sunshine Bagels" }, 10),
       sandbox: true,
     },
     {

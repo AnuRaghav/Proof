@@ -3,6 +3,7 @@ import { ChartHistogramIcon, InboxIcon, Moon02Icon, Notebook01Icon, ShoppingBag0
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { ProofLogo } from "@/components/ProofLogo";
+import { WhopAccount } from "@/components/WhopAccount";
 import { spring } from "@/lib/motion";
 import { useWaitingCount } from "@/lib/requests";
 import { useTheme } from "@/lib/theme";
@@ -77,7 +78,10 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
             );
           })}
         </nav>
-        <ThemeToggle className="mt-auto self-start" />
+        <div className="mt-auto flex flex-col gap-2">
+          <WhopAccount />
+          <ThemeToggle className="self-start" />
+        </div>
       </aside>
 
       <div className="min-w-0 flex-1 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-6">{children}</div>
@@ -125,6 +129,7 @@ export function PhoneHeader({ right }: { right?: ReactNode }) {
       </div>
       <div className="flex items-center gap-1">
         {right}
+        <WhopAccount compact />
         <ThemeToggle className="-mr-2" />
       </div>
     </header>

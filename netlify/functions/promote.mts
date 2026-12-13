@@ -2,6 +2,7 @@
 // Nothing is posted from here: "approve" readies the ad, the owner posts it themselves, then "posted".
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
+import { ownedBusiness } from "../lib/auth.mts";
 import type { Ad, AdDecision, AdsResponse } from "../lib/model.mts";
 import { orderUrlFor } from "../lib/promote.mts";
 import { planWeekFor } from "../lib/promote-run.mts";
@@ -45,18 +46,16 @@ export default async (req: Request) => {
   const site = siteOf(req);
 
   if (req.method === "GET") {
-    const businessId = new URL(req.url).searchParams.get("business");
-    if (!businessId) return Response.json({ error: "Say which business: ?business=" }, { status: 400 });
-    const business = await getItem("businesses", businessId);
-    if (!business) return Response.json({ error: "No such business" }, { status: 404 });
-    return Response.json(await view(businessId, site, business.sandbox));
+    const business = await ownedBusiness(req, new URL(req.url).searchParams.get("business"));
+    if (business instanceof Response) return business;
+    return Response.json(await view(business.id, site, business.sandbox));
   }
 
   const parsed = DecisionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid decision" }, { status: 400 });
   const d = parsed.data;
-  const business = await getItem("businesses", d.businessId);
-  if (!business) return Response.json({ error: "No such business" }, { status: 404 });
+  const business = await ownedBusiness(req, d.businessId);
+  if (business instanceof Response) return business;
 
   if (d.action === "plan") {
     await planWeekFor(business, site);

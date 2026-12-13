@@ -1,12 +1,22 @@
 // Which business the owner app is showing. No sign-in yet, so the app has a switcher;
 // the choice is kept in localStorage. Shared file: tracks may add to it.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, useData, type BusinessList } from "@/lib/api";
+import { api, useData, type BusinessList, type Session } from "@/lib/api";
 
 type Summary = BusinessList["businesses"][number];
-type Ctx = { businessId: string | null; business: Summary | null; businesses: Summary[]; setBusinessId: (id: string) => void; refresh: () => Promise<void>; error?: string };
+type Ctx = {
+  businessId: string | null;
+  business: Summary | null;
+  businesses: Summary[];
+  setBusinessId: (id: string) => void;
+  refresh: () => Promise<void>;
+  /** Sign in with Whop: off (enabled false) until the site has a Whop OAuth app. */
+  session: Session | null;
+  signOut: () => Promise<void>;
+  error?: string;
+};
 
-const BusinessContext = createContext<Ctx>({ businessId: null, business: null, businesses: [], setBusinessId: () => {}, refresh: async () => {} });
+const BusinessContext = createContext<Ctx>({ businessId: null, business: null, businesses: [], setBusinessId: () => {}, refresh: async () => {}, session: null, signOut: async () => {} });
 const KEY = "proof.business";
 
 export function BusinessProvider({ children }: { children: ReactNode }) {
@@ -29,13 +39,20 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   );
   useEffect(() => void refresh(), [refresh]);
 
+  const [session, setSession] = useState<Session | null>(null);
+  useEffect(() => void api.session().then(setSession, () => setSession({ enabled: false })), []);
+  const signOut = useCallback(async () => {
+    setSession(await api.signOut());
+    await refresh();
+  }, [refresh]);
+
   const setBusinessId = useCallback((id: string) => {
     localStorage.setItem(KEY, id);
     setId(id);
   }, []);
 
   const business = businesses.find((b) => b.id === businessId) ?? null;
-  return <BusinessContext.Provider value={{ businessId: business?.id ?? null, business, businesses, setBusinessId, refresh, error }}>{children}</BusinessContext.Provider>;
+  return <BusinessContext.Provider value={{ businessId: business?.id ?? null, business, businesses, setBusinessId, refresh, session, signOut, error }}>{children}</BusinessContext.Provider>;
 }
 
 export const useBusiness = () => useContext(BusinessContext);

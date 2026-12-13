@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { DEFAULT_HEADCOUNT, suggestOrder } from "./draft.mts";
 import type { Business, CateringRequest, Lead, LeadEmail, LeadKind, LeadMatch } from "./model.mts";
+import { offerLine } from "./offers.mts";
 import { findPlace, milesBetween } from "./places.mts";
 import { nyDate, nyTime } from "./seed.mts";
 
@@ -486,6 +487,8 @@ export function draftLeadEmail(lead: Lead, business: Business, check: Extract<Le
     "",
     `If this one is already covered, we'd love to feed your next event.`,
     `Menu and ordering: ${orderUrl}`,
+    // The business's first-order code for lead emails, so an order it wins shows it came from here.
+    ...(offerLine(business, "leads") ? [offerLine(business, "leads")] : []),
     "",
     "Thanks,",
     business.name,

@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { foodsOf, foodsWanted, itemsNamed, makesReason } from "./match.mts";
 import type { Ad, AdPlatform, Business, CateringRequest, MenuItem } from "./model.mts";
+import { offerLine } from "./offers.mts";
 import { findPlace, milesBetween } from "./places.mts";
 
 const DAY = 86_400_000;
@@ -119,7 +120,8 @@ export function adText(business: Business, items: MenuItem[], platform: AdPlatfo
   const offer = items.map((m) => `${lower(itemName(m))}${/\bfor \d+\b/i.test(itemName(m)) ? "" : ` for ${m.serves}`} (${dollars(m.priceCents)})`).join(", ");
   const fulfil = business.deliveryRadiusMiles > 0 ? `pickup, or delivery within ${business.deliveryRadiusMiles} mi` : "pickup";
   const min = business.minOrderCents > 0 ? `, ${dollars(business.minOrderCents)} minimum` : "";
-  const body = `${hook} ${business.name} in ${business.location.label} caters: ${offer}. Order ${notice(business.minNoticeHours)} ahead for ${fulfil}${min}.`;
+  const code = offerLine(business, "posts");
+  const body = `${hook} ${business.name} in ${business.location.label} caters: ${offer}. Order ${notice(business.minNoticeHours)} ahead for ${fulfil}${min}.${code ? ` ${code}` : ""}`;
   if (platform === "instagram") return `${body} Order through the link in our bio.\n\n${[tag("catering"), tag(business.location.label), tag(`${business.location.label}catering`), tag(group)].join(" ")}`;
   return `${body} Order here: ${orderUrl}`;
 }

@@ -8,7 +8,7 @@ import { useBusiness, useBusinessData } from "@/lib/business";
 import { cn } from "@/lib/utils";
 import { MenuEditor, RulesEditor } from "@/screens/Menu";
 
-const steps = ["What you make", "Location and delivery", "Catering menu", "Minimums and dates", "Payouts (Whop)", "Alerts", "Social accounts"] as const;
+const steps = ["What you make", "Location and delivery", "Catering menu", "Minimums and dates", "Payouts (Whop)", "Deposits and codes", "Alerts", "Social accounts"] as const;
 
 /** Which steps look complete, so the owner sees what's left. */
 const complete = (b: Business) => [
@@ -17,6 +17,7 @@ const complete = (b: Business) => [
   b.menu.length > 0,
   b.minNoticeHours > 0,
   Boolean(b.whopCompanyId),
+  Boolean(b.deposit || b.promoCodes?.length),
   Boolean(b.ownerPhone),
   Object.values(b.socials ?? {}).some(Boolean),
 ];
@@ -74,7 +75,8 @@ function StepBody({ step, business, onSaved }: { step: number; business: Busines
   if (step === 2) return <MenuEditor business={business} onSaved={saved} />;
   if (step === 3) return <RulesEditor business={business} onSaved={saved} only="rules" />;
   if (step === 4) return <Whop business={business} onSaved={saved} />;
-  if (step === 5) return <Alerts business={business} onSaved={saved} />;
+  if (step === 5) return <Offers business={business} onSaved={saved} />;
+  if (step === 6) return <Alerts business={business} onSaved={saved} />;
   return <Socials business={business} onSaved={saved} />;
 }
 
@@ -158,6 +160,64 @@ function Whop({ business, onSaved }: { business: Business; onSaved: () => void }
   );
 }
 
+/** Deposits on big orders (balance billed later with a Whop invoice) and first-order codes made in Whop. */
+function Offers({ business, onSaved }: { business: Business; onSaved: () => void }) {
+  const [percent, setPercent] = useState(String(business.deposit?.percent ?? ""));
+  const [from, setFrom] = useState(business.deposit ? String(business.deposit.fromCents / 100) : "");
+  const [off, setOff] = useState(String(business.promoCodes?.[0]?.percentOff ?? ""));
+  useEffect(() => {
+    setPercent(String(business.deposit?.percent ?? ""));
+    setFrom(business.deposit ? String(business.deposit.fromCents / 100) : "");
+    setOff(String(business.promoCodes?.[0]?.percentOff ?? ""));
+  }, [business]);
+  const { saving, save } = useSave(business, onSaved);
+  const pct = Number(percent || 0);
+  const fromCents = Math.round(Number(from || 0) * 100);
+  const offPct = Number(off || 0);
+  const validDeposit = percent === "" || (Number.isInteger(pct) && pct >= 1 && pct <= 99 && Number.isFinite(fromCents) && fromCents >= 0);
+  const validOff = Number.isInteger(offPct) && offPct >= 0 && offPct <= 50;
+  return (
+    <>
+      <p className="m-0 text-sm text-ink-muted">
+        Big orders can pay a deposit up front. When you're ready, tap "Bill the balance" on the order: Whop charges the card the buyer saved
+        the day before the event, or emails them an invoice. Leave the percent empty to take the whole order at once.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Deposit (%)" hint="1 to 99. Empty: no deposits.">
+          <input className={inputClass} inputMode="numeric" value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="25" aria-invalid={!validDeposit} />
+        </Field>
+        <Field label="For orders from ($)" hint="Smaller orders pay in full.">
+          <input className={inputClass} inputMode="decimal" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="250" disabled={percent === ""} />
+        </Field>
+      </div>
+      <div className="border-t border-line pt-3" />
+      <p className="m-0 text-sm text-ink-muted">
+        A first-order discount brings in new buyers. Proof makes one code for lead emails and one for your posts{business.sandbox ? "" : " in your Whop account"},
+        and adds it to new drafts. Buyers type it on Whop's checkout, so Earnings shows which channel won each order. 0 turns the codes off.
+      </p>
+      <Field label="First-order discount (%)" hint="0 to 50.">
+        <input className={inputClass} inputMode="numeric" value={off} onChange={(e) => setOff(e.target.value)} placeholder="10" aria-invalid={!validOff} />
+      </Field>
+      {business.promoCodes?.length ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+          {business.promoCodes.map((p) => (
+            <li key={p.code} className="flex flex-wrap items-center gap-2">
+              <code className="num rounded-[6px] bg-neutral-bg px-1.5 py-0.5">{p.code}</code>
+              <span className="text-ink-muted">{p.channel === "leads" ? "in lead emails" : "in your posts"}, {p.percentOff}% off</span>
+              {p.whopId ? <Pill tone="done">in Whop</Pill> : business.sandbox ? <SandboxTag /> : <Pill tone="needs">not in Whop yet</Pill>}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <SaveButton
+        saving={saving}
+        disabled={!validDeposit || !validOff}
+        onClick={() => save({ deposit: percent === "" ? null : { percent: pct, fromCents }, firstOrderPercentOff: offPct })}
+      />
+    </>
+  );
+}
+
 function Alerts({ business, onSaved }: { business: Business; onSaved: () => void }) {
   const [phone, setPhone] = useState(business.ownerPhone ?? "");
   useEffect(() => setPhone(business.ownerPhone ?? ""), [business]);
@@ -165,7 +225,10 @@ function Alerts({ business, onSaved }: { business: Business; onSaved: () => void
   const valid = phone === "" || /^\+\d{8,15}$/.test(phone.replace(/[\s()-]/g, ""));
   return (
     <>
-      <p className="m-0 text-sm text-ink-muted">New requests show on the Requests tab. Push notifications aren't built yet. Texts (Twilio) are a backup.</p>
+      <p className="m-0 text-sm text-ink-muted">
+        New requests show on the Inbox. Once Whop is connected, you also get a push notification in the Whop app for new requests, new event
+        leads, paid orders and disputes. Only your team gets these. Texts (Twilio) are a backup and aren't built yet.
+      </p>
       <Field label="Phone for text alerts" hint="With country code, e.g. +1 212 555 0100.">
         <input className={inputClass} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!valid} />
       </Field>

@@ -3,6 +3,7 @@
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import { addLeadFromLink, ensureLeadSeed, lastLeadRun, matchLeads } from "../lib/lead-run.mts";
+import { ownedBusiness } from "../lib/auth.mts";
 import type { Lead, LeadDecision, LeadEmail, LeadsResponse } from "../lib/model.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { getItem, listItems, putItem } from "../lib/store.mts";
@@ -46,10 +47,10 @@ export default async (req: Request) => {
   if (await ensureLeadSeed()) await matchLeads(site);
 
   if (req.method === "GET") {
-    const id = new URL(req.url).searchParams.get("business");
-    if (!id) return Response.json({ error: "Say which business: ?business=" }, { status: 400 });
+    const owned = await ownedBusiness(req, new URL(req.url).searchParams.get("business"));
+    if (owned instanceof Response) return owned;
     if ((await listItems("leads")).some((l) => l.status === "found" && !l.matches.length)) await matchLeads(site);
-    return Response.json(await view(id));
+    return Response.json(await view(owned.id));
   }
 
   const parsed = DecisionSchema.safeParse(await req.json().catch(() => null));
@@ -67,8 +68,8 @@ export default async (req: Request) => {
     return Response.json({ started: true }, { status: 202 });
   }
 
-  const business = await getItem("businesses", d.businessId);
-  if (!business) return Response.json({ error: "No such business" }, { status: 404 });
+  const business = await ownedBusiness(req, d.businessId);
+  if (business instanceof Response) return business;
 
   if (d.action === "radius") {
     // How far away found events may be: re-match so leads appear or drop out at once.

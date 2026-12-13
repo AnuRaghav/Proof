@@ -1,5 +1,6 @@
 // Track C owns this file. Buyer chats on Whop, for the Messages tab of the Inbox.
 import type { Config } from "@netlify/functions";
+import { ownedBusiness, sessionUser } from "../lib/auth.mts";
 import { getItem } from "../lib/store.mts";
 import { buyerChats, openBuyerChat } from "../lib/whop.mts";
 
@@ -7,11 +8,11 @@ import { buyerChats, openBuyerChat } from "../lib/whop.mts";
 // POST /api/whop-chat  { businessId, orderId }   opens the chat with that order's buyer: { channelId }
 export default async (req: Request) => {
   if (req.method === "GET") {
-    const businessId = new URL(req.url).searchParams.get("business");
-    const business = businessId ? await getItem("businesses", businessId) : null;
-    if (!business) return Response.json({ error: "Say which business: ?business=" }, { status: 400 });
+    const business = await ownedBusiness(req, new URL(req.url).searchParams.get("business"));
+    if (business instanceof Response) return business;
     try {
-      const session = await buyerChats(business);
+      // The chat token is for whoever signed in with Whop; before sign-in is on, the Whop account's owner.
+      const session = await buyerChats(business, sessionUser(req)?.id);
       return Response.json(session ? { sandbox: false, ...session } : { sandbox: true });
     } catch (e) {
       console.error("whop-chat:", e);
@@ -20,8 +21,10 @@ export default async (req: Request) => {
   }
 
   const { businessId, orderId } = ((await req.json().catch(() => ({}))) ?? {}) as { businessId?: string; orderId?: string };
-  const [business, order] = await Promise.all([businessId ? getItem("businesses", businessId) : null, orderId ? getItem("orders", orderId) : null]);
-  if (!business || !order || order.businessId !== business.id) return Response.json({ error: "No such order" }, { status: 404 });
+  const business = await ownedBusiness(req, businessId);
+  if (business instanceof Response) return business;
+  const order = orderId ? await getItem("orders", orderId) : null;
+  if (!order || order.businessId !== business.id) return Response.json({ error: "No such order" }, { status: 404 });
   try {
     return Response.json({ channelId: await openBuyerChat(business, order) });
   } catch (e) {

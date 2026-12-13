@@ -2,6 +2,7 @@
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
 import type { BuyerMessage } from "../lib/model.mts";
+import { ownedBusiness } from "../lib/auth.mts";
 import { getItem } from "../lib/store.mts";
 import { messageBuyer } from "../lib/whop.mts";
 
@@ -16,8 +17,10 @@ export default async (req: Request) => {
   const parsed = MessageSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid message" }, { status: 400 });
   const { businessId, orderId, text } = parsed.data;
-  const [business, order] = await Promise.all([getItem("businesses", businessId), getItem("orders", orderId)]);
-  if (!business || !order || order.businessId !== businessId) return Response.json({ error: "No such order" }, { status: 404 });
+  const business = await ownedBusiness(req, businessId);
+  if (business instanceof Response) return business;
+  const order = await getItem("orders", orderId);
+  if (!order || order.businessId !== businessId) return Response.json({ error: "No such order" }, { status: 404 });
   if (order.sandbox) return Response.json({ sent: false, sandbox: true });
   try {
     await messageBuyer(business, order, text);

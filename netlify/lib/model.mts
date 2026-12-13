@@ -31,6 +31,12 @@ export type Business = {
   blockedDates: string[];
   /** Whop account that receives payment for its orders. */
   whopCompanyId?: string;
+  /** Whop users who signed in with Whop and may run this business in Proof (its owner and team). */
+  ownerWhopUserIds?: string[];
+  /** Orders of at least `fromCents` pay `percent`% up front; the rest is billed later with a Whop invoice. */
+  deposit?: { percent: number; fromCents: number };
+  /** First-order discount codes, one per channel, made in Whop so its checkout applies them. */
+  promoCodes?: PromoCode[];
   /** Owner's phone, for push alerts and the Twilio text backup. */
   ownerPhone?: string;
   /** The business's own public social accounts (handle or profile URL), where its ads go. */
@@ -101,6 +107,38 @@ export type Draft = {
   decidedAt?: When;
 };
 
+/** Where a first-order code is handed out, so an order that uses it shows which channel won it. */
+export type PromoChannel = "leads" | "posts";
+
+/** A first-order discount code. `whopId` (promo_…) is set once Whop has it; sandbox codes never reach Whop. */
+export type PromoCode = { channel: PromoChannel; code: string; percentOff: number; whopId?: string };
+
+/** The balance of a deposit order, billed with a Whop invoice once the owner says so. */
+export type Balance = {
+  cents: number;
+  /** due: not billed yet. scheduled: Whop charges the saved card at chargeAt. sent: Whop emailed the invoice. */
+  status: "due" | "scheduled" | "sent" | "paid" | "past_due" | "void";
+  invoiceId?: string;
+  /** When Whop charges the buyer's saved card. */
+  chargeAt?: When;
+  dueAt?: When;
+  /** Whop's page where the buyer pays the invoice. */
+  payUrl?: string;
+  paidAt?: When;
+  /** The Whop payment that paid it (pay_…), so it can be refunded. */
+  paymentId?: string;
+};
+
+/** A dispute (chargeback) the buyer's bank opened, as Whop reports it. The owner answers it in Whop. */
+export type Dispute = {
+  id: string;
+  status: string;
+  reason?: string;
+  amountCents: number;
+  evidenceDueAt?: When;
+  inquiry?: boolean;
+};
+
 /** A paid order. Created when Whop reports the payment. Stored under orders/{id}. */
 export type Order = {
   id: Id;
@@ -113,7 +151,17 @@ export type Order = {
   whopPaymentId: string;
   /** The buyer's Whop user, so the owner can message them through Whop. Missing for sandbox orders. */
   whopUserId?: string;
+  /** The buyer as a member of the business's Whop account (mber_…), and the card Whop saved (payt_…), for billing the balance. */
+  whopMemberId?: string;
+  whopPaymentMethodId?: string;
   status: "paid" | "ready" | "done" | "refunded";
+  /** Set when the buyer paid a deposit: what they paid up front and the balance still to bill. totalCents stays the whole order. */
+  deposit?: { cents: number; balance: Balance };
+  /** Money returned to the buyer so far, from Whop's refund webhooks (or a sandbox refund). */
+  refundedCents?: number;
+  dispute?: Dispute;
+  /** The first-order code the buyer used at checkout, and the channel it came from. */
+  promo?: { code: string; channel: PromoChannel };
   source: SourceKind;
   /** When Whop reported the payment. */
   paidAt?: When;
@@ -194,6 +242,10 @@ export type SourcesResponse = {
   revenueByWeek?: { weekStart: string; orders: number; revenueCents: number }[];
   /** Whop's published card fee (2.7% + $0.30) applied to this business's orders; an estimate. */
   estimatedFeesCents?: number;
+  /** Refunds this business gave over the window; revenue is already net of them. */
+  refundedCents?: number;
+  /** Orders won with each first-order code. */
+  byCode?: { channel: PromoChannel; code: string; orders: number; revenueCents: number }[];
   total: SourceStats;
   /** Most recent finds across all businesses, newest first. matchedBusinesses are names. */
   recent: { request: Omit<CateringRequest, "matches">; matchedBusinesses: string[] }[];
@@ -203,12 +255,12 @@ export type SourcesResponse = {
 /** GET /api/checkout?draft= (the public order page). Only what a buyer may see. */
 export type CheckoutView = {
   draftId: Id;
-  business: Pick<Business, "id" | "name" | "location" | "deliveryRadiusMiles" | "minOrderCents" | "menu" | "sandbox">;
+  business: Pick<Business, "id" | "name" | "location" | "deliveryRadiusMiles" | "minOrderCents" | "menu" | "sandbox" | "deposit">;
   request: { eventAt?: When; headcount?: number; place?: string };
   draft: Pick<Draft, "items" | "totalCents" | "status" | "paymentUrl">;
   sandbox: boolean;
   /** Set once this draft has been paid. */
-  paid?: { orderId: Id; totalCents: number; fulfilment: Order["fulfilment"] };
+  paid?: { orderId: Id; totalCents: number; fulfilment: Order["fulfilment"]; depositCents?: number; balanceCents?: number; promoCode?: string };
   /** False when the business hasn't connected Whop and isn't sandbox: the page can't take payment. */
   canPay?: boolean;
 };
@@ -220,10 +272,20 @@ export type CheckoutRequest = {
   fulfilment: Order["fulfilment"];
   /** Sandbox only: pay straight away instead of going to Whop. */
   sandboxPay?: boolean;
+  /** Sandbox only: a first-order code, as the buyer would type it at Whop's checkout. Live codes go in at Whop. */
+  promoCode?: string;
 };
 
 /** POST /api/checkout response: a Whop link to open, or (sandbox pay) the order it created. */
-export type CheckoutStart = { url?: string; orderId?: Id; totalCents: number; sandbox: boolean };
+export type CheckoutStart = { url?: string; orderId?: Id; totalCents: number; sandbox: boolean; /** What the buyer pays now, when it is a deposit. */ dueNowCents?: number };
+
+/** POST /api/orders body: the owner refunds a buyer or bills a deposit order's balance. Both need the owner's tap. */
+export type OrderAction =
+  | { businessId: Id; orderId: Id; action: "refund"; /** Leave out to refund what's left of the order. */ amountCents?: number }
+  | { businessId: Id; orderId: Id; action: "bill_balance" };
+
+/** GET /api/auth: who is signed in. `enabled` is false until Sign in with Whop is set up, and then the app stays open as before. */
+export type Session = { enabled: boolean; user?: { id: string; name?: string; username?: string } };
 
 /** One search run for one source (Blobs store "runs", key = source). */
 export type SearchRun = {

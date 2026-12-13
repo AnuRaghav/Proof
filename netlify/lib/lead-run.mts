@@ -8,6 +8,7 @@ import {
 } from "./leads.mts";
 import type { Lead, LeadRun } from "./model.mts";
 import { isSocialPost, listingText, readListing, socialSite, SOCIAL_SITES, type Listing } from "./leads.mts";
+import { alertOwnerLeads } from "./notify.mts";
 import { openLiveBrowser, type LiveBrowser } from "./string-browser.mts";
 import { orderUrlFor } from "./promote.mts";
 import { nyTime, nyDate } from "./seed.mts";
@@ -464,6 +465,7 @@ async function together<T, W>(items: T[], workers: W[], fn: (item: T, worker: W)
 /** Matches every open lead to every business (keeping decisions already made) and expires finished ones. */
 export async function matchLeads(site: string, now = new Date()) {
   const [leads, businesses] = await Promise.all([listItems("leads"), listItems("businesses")]);
+  const fresh = new Map<string, Lead[]>();
   for (const lead of leads) {
     if (lead.status === "skipped" || lead.status === "expired") continue;
     if (leadExpired(lead, now) && !lead.matches.some((m) => m.email?.status === "sent")) {
@@ -474,7 +476,10 @@ export async function matchLeads(site: string, now = new Date()) {
     const eligible = businesses.filter((b) => !lead.sandbox || b.sandbox);
     const matches = matchLead(lead, eligible, (id) => orderUrlFor(site, id), now);
     await putItem("leads", { ...lead, matches, status: matches.length ? "matched" : "found" });
+    for (const m of matches) if (!lead.matches.some((old) => old.businessId === m.businessId)) fresh.set(m.businessId, [...(fresh.get(m.businessId) ?? []), lead]);
   }
+  // Tell each owner once per run about the events newly matched to them.
+  for (const business of businesses) await alertOwnerLeads(business, fresh.get(business.id) ?? []);
 }
 
 /**

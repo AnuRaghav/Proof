@@ -154,7 +154,8 @@ The earlier version of Proof forecast each day's sales (from register sales, wea
 | `netlify/functions/orders.mts` | API | Lists orders |
 | `netlify/functions/checkout.mts` | API | The public order page's data and Whop checkout for a draft |
 | `netlify/functions/sources.mts` | API | Per-source stats: found, matched, won |
-| `netlify/functions/whop-webhook.mts` | Webhook | Payment done → creates the order |
+| `netlify/functions/whop-webhook.mts` | Webhook | Payment done → creates the order; refunds, disputes and balance invoices update it |
+| `netlify/functions/auth.mts` | API | Sign in with Whop for owners (off until `WHOP_CLIENT_ID` is set) |
 | `netlify/functions/sms.mts` | Webhook (backup) | Twilio: "YES" by text approves the latest draft |
 
 **Shared code (`netlify/lib/`):** `model.mts` (types), `store.mts` (Blobs reads and writes, zod schemas), `seed.mts` (sandbox data), `string.mts` (String agent calls), `extract.mts` (post → request), `match.mts` (matching rules and ranking), `draft.mts` (reply drafts), `notify.mts` (owner alerts; Twilio backup texts), `whop.mts` (checkout links, webhook checks).
@@ -199,6 +200,14 @@ The main stack is **String, Netlify and Whop**. Twilio is a backup.
 - **Track B, matching and approval** (see `docs/handoff/track-b.md`): matching rules in code (food, distance from a table of NYC and Westchester places, notice, blocked dates, budget against the minimum, diets as warnings), template replies with the order worked out from the menu, matching after every search, expiry of past events and day-old stories, and a waiting count on the Requests tab. Real finds only match real businesses.
 - **Advertising, first version** (see `docs/handoff/advertising.md`): a Promote screen with weekly post drafts for the business's own accounts, chosen from the requests Proof found nearby, the season and what the shop already posted (read through String). The owner approves each post and posts it (Copy and open). Each business has its own order page (`#/b/<id>`), and orders from posts are counted on Promote and Earnings. Nothing posts automatically.
 - **Leads** (see `docs/feature-leads.md`): events that will need food, such as hackathons, races, tournaments, school staff days and office openings. String finds their public pages daily, or the owner pastes a link. Proof reads the date, place, headcount and meals. String opens listing pages and reads each event on them. It looks for the organiser's email or phone on the event page, the organiser's profile and website, then the web. A contact is kept only if it's printed on a page about the event or organiser, and an email only if its domain accepts mail. Finds without one are dropped. Proof then checks the business can feed the event, and drafts an offer email with a quote from the menu. The owner approves it and sends it from their own email ("Open in email"). Example: eeg/hack, the hackathon we built this at.
+- **More of Whop** (see `docs/handoff/whop-more.md`):
+  - Sign in with Whop for owners. It's off until a Whop OAuth app is set up, and then each owner sees only their own business.
+  - Refunds from Orders, with refunds and disputes tracked from Whop's webhooks.
+  - Deposits on big orders, with the balance billed by a Whop invoice.
+  - Push alerts in the Whop app for new requests, leads, paid orders and disputes.
+  - Whop chat inside each order.
+  - First-order promo codes in lead emails and posts, counted by channel on Earnings.
+  - None of these Whop calls has been tried on a live account yet.
 - Installable on a phone.
 - Live at https://proof-forcaster.netlify.app.
 

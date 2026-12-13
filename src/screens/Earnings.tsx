@@ -3,6 +3,7 @@ import { Loaded, Page, Panel, SandboxTag } from "@/components/parts";
 import { api, type AdsResponse, type SourcesResponse } from "@/lib/api";
 import { useBusinessData } from "@/lib/business";
 import { money } from "@/lib/format";
+import { PROMO_CHANNELS } from "../../netlify/lib/offers.mts";
 
 export function Earnings() {
   const sources = useBusinessData(api.sources);
@@ -55,7 +56,10 @@ function EarningsBody({ s }: { s: SourcesResponse }) {
         <Panel className="flex flex-col gap-1 p-4">
           <span className="label text-[10px]">Revenue</span>
           <span className="num text-[28px] leading-none">{money(t.revenueCents)}</span>
-          <span className="text-xs text-ink-muted">from {t.won} order{t.won === 1 ? "" : "s"}</span>
+          <span className="text-xs text-ink-muted">
+            from {t.won} order{t.won === 1 ? "" : "s"}
+            {s.refundedCents ? `, after ${money(s.refundedCents)} refunded` : ""}
+          </span>
         </Panel>
         <Panel className="flex flex-col gap-1 p-4">
           <span className="label text-[10px]">Whop fees (estimate)</span>
@@ -99,6 +103,24 @@ function EarningsBody({ s }: { s: SourcesResponse }) {
           </div>
         </Panel>
       </section>
+
+      {s.byCode && s.byCode.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="label m-0 font-normal">First-order codes</h2>
+          <Panel as="div" className="divide-y divide-line">
+            {s.byCode.map((c) => (
+              <div key={c.code} className="flex flex-wrap items-baseline justify-between gap-3 p-4 text-sm">
+                <span>
+                  <code className="num">{c.code}</code> <span className="text-ink-muted">· {PROMO_CHANNELS[c.channel]}</span>
+                </span>
+                <span>
+                  <span className="num">{c.orders}</span> {c.orders === 1 ? "order" : "orders"} · <span className="num font-semibold">{money(c.revenueCents)}</span>
+                </span>
+              </div>
+            ))}
+          </Panel>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <h2 className="label m-0 font-normal">By source</h2>

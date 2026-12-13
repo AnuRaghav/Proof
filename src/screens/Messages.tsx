@@ -2,26 +2,17 @@
 // Whop support chats. The owner writes every message; Proof sends nothing by itself (CLAUDE.md).
 import { HugeiconsIcon } from "@hugeicons/react";
 import { BubbleChatIcon } from "@hugeicons/core-free-icons";
-import { loadWhop } from "@whop/elements";
-import { Chat, ChatElement, WhopElements } from "@whop/elements-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BuyerChat, CHAT_TOKEN_REFRESH_MS } from "@/components/BuyerChat";
 import { TabIntro } from "@/components/TabIntro";
 import { Loaded, Panel, SandboxTag } from "@/components/parts";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { api, type Business, type BuyerChats, type Order } from "@/lib/api";
 import { useBusiness, useBusinessData } from "@/lib/business";
 import { ago, money, whenNY } from "@/lib/format";
-import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-// Load Whop's hosted elements once per page, the first time Messages opens.
-let whop: ReturnType<typeof loadWhop> | undefined;
-const elements = () => (whop ??= loadWhop());
-
-/** Whop's tokens last about an hour; fetch a fresh one before then. */
-const REFRESH_MS = 45 * 60_000;
 
 export function MessagesTab() {
   const chats = useBusinessData(api.buyerChats);
@@ -29,7 +20,7 @@ export function MessagesTab() {
   const business = useBusinessData(api.business);
   const { reload } = chats;
   useEffect(() => {
-    const id = setInterval(reload, REFRESH_MS);
+    const id = setInterval(reload, CHAT_TOKEN_REFRESH_MS);
     return () => clearInterval(id);
   }, [reload]);
 
@@ -51,7 +42,6 @@ export function MessagesTab() {
 
 function MessagesBody({ chats, orders, business, onChange }: { chats: BuyerChats; orders: Order[]; business: Business; onChange: () => void }) {
   const { businessId } = useBusiness();
-  const { theme } = useTheme();
   const [channelId, setChannelId] = useState<string | null>(chats.sandbox ? null : (chats.chats[0]?.channelId ?? null));
   const [opening, setOpening] = useState<string | null>(null);
   const name = (id: string) => business.menu.find((m) => m.id === id)?.name ?? id;
@@ -140,11 +130,7 @@ function MessagesBody({ chats, orders, business, onChange }: { chats: BuyerChats
 
       <Panel as="div" className="overflow-hidden p-0">
         {channelId ? (
-          <WhopElements elements={elements()} appearance={{ theme: { appearance: theme, accentColor: "jade", grayColor: "sand" } }}>
-            <Chat accessToken={chats.token} accountId={chats.accountId} channelId={channelId}>
-              <ChatElement style={{ height: "min(640px, 70dvh)", width: "100%" }} fallback={<Skeleton className="h-[min(640px,70dvh)] w-full bg-neutral-bg" />} />
-            </Chat>
-          </WhopElements>
+          <BuyerChat token={chats.token} accountId={chats.accountId} channelId={channelId} />
         ) : (
           <div className="flex h-[min(640px,70dvh)] items-center justify-center p-6 text-center text-sm text-ink-muted">Pick a chat, or message a buyer who has paid.</div>
         )}

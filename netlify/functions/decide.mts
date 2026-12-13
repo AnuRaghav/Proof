@@ -1,6 +1,7 @@
 // Track B owns this file. The owner's decision on a draft. Nothing reaches a buyer without "approve".
 import type { Config } from "@netlify/functions";
 import { z } from "zod";
+import { ownedBusiness } from "../lib/auth.mts";
 import type { Decision, RequestForBusiness } from "../lib/model.mts";
 import { ensureSeed } from "../lib/seed.mts";
 import { getItem, putItem } from "../lib/store.mts";
@@ -24,7 +25,9 @@ export default async (req: Request) => {
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid decision" }, { status: 400 });
   const { requestId, businessId, action, message } = parsed.data;
 
-  const [request, business] = await Promise.all([getItem("requests", requestId), getItem("businesses", businessId)]);
+  const owned = await ownedBusiness(req, businessId);
+  if (owned instanceof Response) return owned;
+  const [request, business] = [await getItem("requests", requestId), owned];
   const match = request?.matches.find((m) => m.businessId === businessId);
   const draft = match?.draft;
   if (!request || !business || !match || !draft) return Response.json({ error: "No draft for that request and business" }, { status: 404 });
